@@ -1,0 +1,25 @@
+[
+  {
+    "id":"qwen-05","kind":"llm","name":"Qwen2.5 0.5B Instruct",
+    "publisher":"Qwen","variant":"Q4_K_M","use":"短答、金額與日期摘錄，適合先試用。","languages":"繁中、英文、日文等","memory":"建議預留 2 GiB","license":"Apache-2.0",
+    "repo":"Qwen/Qwen2.5-0.5B-Instruct-GGUF","revision":"9217f5db79a29953eb74d5343926648285ec7e67","legacy":"scripts/qwen-original.json","archive":"Knowledge4Agent-Qwen.zip"
+  },
+  {
+    "id":"qwen-15","kind":"llm","name":"Qwen2.5 1.5B Instruct",
+    "publisher":"Qwen","variant":"Q4_K_M","use":"多句問答、段落摘要，載入較耗記憶體。","languages":"繁中、英文、日文等","memory":"建議預留 4 GiB","license":"Apache-2.0",
+    "repo":"Qwen/Qwen2.5-1.5B-Instruct-GGUF","revision":"91cad51170dc346986eccefdc2dd33a9da36ead9",
+    "weight":"qwen2.5-1.5b-instruct-q4_k_m.gguf","local":"qwen15.gguf","sha":"6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e","archive":"Model4Agent-Qwen15.zip"
+  },
+  {
+    "id":"minilm","kind":"embedding","name":"Multilingual MiniLM L12",
+    "publisher":"Sentence Transformers","variant":"INT8 · 384 維","use":"把問句與段落轉成向量，找出用字不同但意思接近的內容。","languages":"中文、英文、日文等","memory":"建議預留 1 GiB","license":"Apache-2.0",
+    "repo":"sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2","revision":"e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+    "weight":"onnx/model_qint8_avx512.onnx","local":"sem/embed.onnx","sha":"783fea82d71a58179b830a4dbd2d58447e640609e98eedf9ffa12622d375a672","vocab":"sem/embed.json","vocabSHA":"2c3387be76557bd40970cec13153b3bbf80407865484b209e655e5e4729076b8","archive":"Model4Agent-MiniLM.zip"
+  },
+  {
+    "id":"mmarco","kind":"reranker","name":"mMARCO mMiniLMv2",
+    "publisher":"Cross-Encoder","variant":"INT8 · L12","use":"逐一比較問題與候選段落，讓更切題的原文排在前面。","languages":"中文、英文、日文等","memory":"建議預留 1 GiB","license":"Apache-2.0",
+    "repo":"cross-encoder/mmarco-mMiniLMv2-L12-H384-v1","revision":"1427fd652930e4ba29e8149678df786c240d8825",
+    "weight":"onnx/model_qint8_avx512.onnx","local":"sem/rank.onnx","sha":"1825907d6c1a9001ff78124780bbde20a614a8c3df3b63409cf3c72c6fe5c8b4","vocab":"sem/rank.json","vocabSHA":"62c24cdc13d4c9952d63718d6c9fa4c287974249e16b7ade6d5a85e7bbb75626","archive":"Model4Agent-mMARCO.zip"
+  }
+]

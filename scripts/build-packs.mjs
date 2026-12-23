@@ -1,0 +1,94 @@
+// Developer run only. Raw weights are never included in the web application's ZIP.
+import {semanticTokenizer} from './semantic-build.mjs';
+import {build} from 'esbuild';
+import fs from 'node:fs';
+import {createHash} from 'node:crypto';
+import {pipeline} from 'node:stream/promises';
+import {fileURLToPath} from 'node:url';
+import assert from 'node:assert/strict';
+import JSZip from 'jszip';
+
+process.chdir(fileURLToPath(new URL('../',import.meta.url)));
+const read=p=>fs.readFileSync(p), json=p=>JSON.parse(read(p));
+const hash=b=>createHash('sha256').update(b).digest('hex');
+const {version,devDependencies:deps}=json('package.json');
+const date=new Date('2026-01-01T00:00:00Z');
+const blockSize=8*1024*1024;
+fs.mkdirSync('dist',{recursive:true});
+
+async function generate(m) {
+  const llm=m.kind==='llm';
+  const input=llm?'scripts/inference.mjs':'scripts/semantic.mjs';
+  const runtime=llm?'@wllama/wllama':'onnxruntime-web';
+  const wasm=llm?'@wllama/wllama/esm/wasm/wllama.wasm':'onnxruntime-web/dist/ort-wasm-simd-threaded.wasm';
+  const code=(await build({entryPoints:[input],bundle:true,format:'iife',target:'es2022',platform:'browser',
+    plugins:llm?[]:[semanticTokenizer()],minify:true,legalComments:'inline',define:{'import.meta.url':'self.location.href'},write:false})).outputFiles[0].contents;
+  const zip=new JSZip(), entries={};
+  function add(name,b,expected){
+    const sha256=hash(b);
+    if(expected)assert.equal(sha256,expected,'Unrecognized source '+name);
+    entries[name]={length:b.length,sha256};
+    zip.file(name,b,{date,compression:'STORE',createFolders:false});
+  }
+  add('inference.js',code);
+  add('runtime.wasm',read('node_modules/'+wasm));
+  const weightName=m.weight.split('/').at(-1);
+  add(weightName,read('output/'+m.local),m.sha);
+  if(m.vocab)add('tokenizer.json',read('output/'+m.vocab),m.vocabSHA);
+  for(const name of fs.readdirSync('model-notices').sort())add('model-notices/'+name,read('model-notices/'+name));
+  add('README.md',read('model-notices/README.md'));
+  const source='https://huggingface.co/'+m.repo+'/resolve/'+m.revision+'/';
+  const manifest={id:m.id,kind:m.kind,version,source:source+m.weight,tokenizer:m.vocab?source+'tokenizer.json':undefined,
+    runtime:runtime+'@'+deps[runtime],entries};
+  zip.file('manifest.json',JSON.stringify(manifest,null,2)+'\n',{date,createFolders:false});
+  const path='dist/'+m.archive;
+  await pipeline(zip.generateNodeStream({type:'nodebuffer',streamFiles:false,compression:'STORE'}),fs.createWriteStream(path+'.tmp'));
+  // Re-read the archive in bounded chunks. Publish pins only after checking local
+  // headers, all payloads (including notices), manifest and ZIP end record.
+  const regions={},chunks=[],digest=createHash('sha256');
+  let pos=0;
+  const fd=fs.openSync(path+'.tmp','r');
+  function next(n){
+    const b=Buffer.alloc(n);
+    assert.equal(fs.readSync(fd,b,0,n,pos),n);
+    pos+=n;
+    return b;
+  }
+  for(const [name,item] of Object.entries({...entries,'manifest.json':{length:Buffer.byteLength(JSON.stringify(manifest,null,2)+'\n')}})){
+    const hdr=next(30);
+    assert.equal(hdr.readUInt32LE(),0x04034b50);
+    assert.equal(hdr.readUInt16LE(8),0);
+    assert.equal(hdr.readUInt32LE(18),item.length);
+    assert.equal(next(hdr.readUInt16LE(26)).toString(),name);
+    next(hdr.readUInt16LE(28));
+    regions[name]=[pos,pos+item.length];
+    if(name==='manifest.json'){assert.deepEqual(JSON.parse(next(item.length)),JSON.parse(JSON.stringify(manifest)));continue}
+    const out=createHash('sha256');
+    while(pos<regions[name][1])out.update(next(Math.min(blockSize,regions[name][1]-pos)));
+    assert.equal(out.digest('hex'),item.sha256,name);
+  }
+  const bytes=fs.fstatSync(fd).size;
+  pos=bytes-22;
+  const eocd=next(22);
+  assert.equal(eocd.readUInt32LE(),0x06054b50);
+  assert.equal(eocd.readUInt16LE(10),Object.keys(regions).length);
+  pos=0;
+  while(pos<bytes){const b=next(Math.min(bytes-pos,blockSize));digest.update(b);chunks.push(hash(b))}
+  fs.closeSync(fd);
+  const sha256=digest.digest('hex');
+  fs.renameSync(path+'.tmp',path);
+  fs.writeFileSync(path+'.sha256',sha256+'  '+m.archive+'\n');
+  console.log(m.id,bytes,sha256);
+  return {url:'https://github.com/forself/Model4Agent/releases/download/v'+version+'/'+m.archive,sha256,bytes,
+    blockSize,chunks,worker:regions['inference.js'],workerSHA:entries['inference.js'].sha256,
+    wasm:regions['runtime.wasm'],wasmSHA:entries['runtime.wasm'].sha256,
+    weights:regions[weightName],modelSHA:m.sha,tokenizer:regions['tokenizer.json'],src:hash(read(input))};
+}
+const models=[];
+for(const m of json('scripts/models.json')){
+  const {id,kind,name,publisher,variant,use,languages,memory,license,repo,revision,archive}=m;
+  const pin=m.legacy?json(m.legacy):await generate(m);
+  models.push({id,kind,name,publisher,variant,use,languages,memory,license,repo,revision,archive,...pin});
+}
+fs.writeFileSync('catalog.js','// Generated by scripts/build-packs.mjs. Classic script for offline file URLs.\n'+
+  'globalThis.Model4AgentCatalog = '+JSON.stringify(models,null,2)+';\n');

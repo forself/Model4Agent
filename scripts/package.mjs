@@ -6,11 +6,11 @@ import JSZip from 'jszip';
 import './verify.mjs';
 process.chdir(fileURLToPath(new URL('../',import.meta.url)));
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-const files=['.gitignore','.gitattributes','.nojekyll','LICENSE','README.md','THIRD_PARTY_NOTICES.md','index.html','app.js','app.css','catalog.js','manager.js','panel.js','panel.css','CONNECT.md','connection.js','connection.css','bridge.html','bridge.js','providers.js','relay.mjs','package.json','package-lock.json'];
-for (const dir of ['scripts','tests','vendor','licenses','model-notices']) {
+const files=['engines/registry.json','engines/README.md','.gitignore','.gitattributes','.nojekyll','LICENSE','README.md','THIRD_PARTY_NOTICES.md','index.html','app.js','app.css','catalog.js','manager.js','retrieval.js','panel.js','panel.css','CONNECT.md','connection.js','connection.css','bridge.html','bridge.js','providers.js','relay.mjs','package.json','package-lock.json'];
+for (const dir of ['engines/js','engines/scripts','scripts','tests','vendor','licenses','model-notices']) {
   for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
     const name=dir+'/'+entry.name;
-    assert.ok(entry.isFile() && /^[\w.-]+$/.test(entry.name) && /\.(?:js|css|json|txt|mjs|md)$/.test(entry.name),name);
+    assert.ok(entry.isFile() && /^[\w.-]+$/.test(entry.name) && /\.(?:js|css|json|txt|mjs|md|py)$/.test(entry.name),name);
     files.push(name);
   }
 }

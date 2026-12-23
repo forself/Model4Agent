@@ -1,0 +1,86 @@
+{
+  "engines": {
+    "print-ocr": [
+      "js/ocr-runtime.js",
+      "js/ocr-settings.js"
+    ],
+    "pp-ocr": [
+      "js/handwriting-pack-info.js",
+      "js/handwriting-preprocess.js",
+      "js/handwriting-correction.js",
+      "js/handwriting-worker.js"
+    ],
+    "glm-ocr": [
+      "js/glm-pack-info.js",
+      "js/glm-pack.js",
+      "js/glm-worker.js"
+    ],
+    "translation": [
+      "js/translation-engine.js",
+      "js/translation-pins.js",
+      "js/translation-worker.js"
+    ],
+    "docaligner": [
+      "js/scan-detector.js"
+    ],
+    "uvdoc": [
+      "js/scan-unwarp.js",
+      "js/uvdoc-pack.js"
+    ],
+    "palm": [
+      "js/scan-palm.js",
+      "js/scan-palm-worker.js"
+    ]
+  },
+  "recipes": [
+    "scripts/build-handwriting-correction.mjs",
+    "scripts/glm-archive.py",
+    "scripts/glm-pack.mjs",
+    "scripts/handwriting-pack.mjs",
+    "scripts/translation-pack.mjs",
+    "scripts/uvdoc-pack.mjs",
+    "scripts/vendor-ocr.mjs",
+    "scripts/vendor-palm.mjs",
+    "scripts/vendor-scan.mjs"
+  ],
+  "packs": {
+    "pp-ocr": {
+      "name": "Pdf4Agent-handwriting.zip",
+      "bytes": 26958866,
+      "sha256": "0e35f80b3d59dad928cb820ae46ab674538b6584a86ce699f4a4a249dbca47c9",
+      "url": "https://github.com/forself/Pdf4Agent/releases/download/v1.7.0/Pdf4Agent-handwriting.zip"
+    },
+    "glm-ocr": {
+      "name": "Pdf4Agent-glm-ocr.zip",
+      "bytes": 775849539,
+      "sha256": "403b36f36d09d28d218ce54c01e5ae0da6dbaa516b5514c9ef02264b9da90a88",
+      "url": "https://github.com/forself/Pdf4Agent/releases/download/v1.8.0/Pdf4Agent-glm-ocr.zip"
+    },
+    "translation": {
+      "name": "Pdf4Agent-translation.zip",
+      "bytes": 154434082,
+      "sha256": "34f58773ee4fc89c886fd32dd6e1eaeb87c6123ce2738a2c1680dc0be3dbcb82",
+      "url": "https://github.com/forself/Pdf4Agent/releases/download/v1.15.0/Pdf4Agent-translation.zip"
+    },
+    "uvdoc": {
+      "name": "Pdf4Agent-uvdoc.zip",
+      "bytes": 29412653,
+      "sha256": "9582b0eaa3ae558bd2221f9cabd645f3a4dc10a08914599bbc2fa1db98a099ee",
+      "url": "https://github.com/forself/Pdf4Agent/releases/download/v1.13.0/Pdf4Agent-uvdoc.zip"
+    }
+  },
+  "hostAssets": {
+    "js/handwriting-correction-data.js": "8587d8d4da9438c64b7da503b47b4affdbb1006ae417f9a31b6ddcf31b8428ea",
+    "vendor/scan/docaligner.js": "b0c4f1ad3f42f0c4b5e50eb0d4f301dd26fb99dc6c51e55704caf7d2f5ead93f",
+    "vendor/scan/palm.js": "b0e07cb487870c0102c5773520298da62213b96e25c8c3ff5140800d6f676474",
+    "vendor/tesseract/tesseract-core-lstm.wasm": "220e2e87551edccb85519796a170469f8ab2a8055216789e3b8b1ada18b7bc2b",
+    "vendor/tesseract/tesseract-core-lstm.wasm.js": "48a3ee8e00924cb8c7f0cc0d099b1318fea120af56b3ee8fb3a70dd2311806c2",
+    "vendor/tesseract/tesseract-core-simd-lstm.wasm": "187d76742dfc0d8929f0b49a619f145bb6370730776c7bd0d3e20c6b2098808d",
+    "vendor/tesseract/tesseract-core-simd-lstm.wasm.js": "be3504705d7111d1d1f3f7f9dff326c26d334031ede36e31c4d3cf883027e982",
+    "vendor/tesseract/tesseract.esm.min.js": "da6267cfe5036ae718a59eece3b5744a4655b0b8faa9f16259362b783d74c9bb",
+    "vendor/tesseract/worker.min.js": "38645599043239c0eb6db08a6504a92dcdc292200535f3e9339cd77c4443b842",
+    "vendor/tesseract/lang/chi_tra.traineddata.gz": "e79a6f953b9ed3c42375ab85780affb9d9aeaf84bbb68e534904937fcdf38b6e",
+    "vendor/tesseract/lang/eng.traineddata.gz": "b130d16b69e3888bc099133991a50a5b50e1da0e3ff6ca31a5496fab0fb386c3",
+    "vendor/tesseract/lang/jpn.traineddata.gz": "0f17a5debe8c3a9e4d22df45ed6a1d86332af4fc29ad672de399e95b8aa80843"
+  }
+}

@@ -1,20 +1,39 @@
 # Model4Agent
 
-[模型管理中心](https://forself.github.io/Model4Agent/) · [下載主程式](https://github.com/forself/Model4Agent/releases/download/v1.1.0/Model4Agent.zip) · [發行檔與 SHA-256](https://github.com/forself/Model4Agent/releases/tag/v1.1.0) · [中英文授權通知](THIRD_PARTY_NOTICES.md)
+[模型管理中心](https://forself.github.io/Model4Agent/) · [下載主程式](https://github.com/forself/Model4Agent/releases/latest/download/Model4Agent.zip) · [發行檔與 SHA-256](https://github.com/forself/Model4Agent/releases/latest) · [中英文授權通知](THIRD_PARTY_NOTICES.md)
 
 在瀏覽器本機選用文件問答、語意向量和重排模型。主程式是純靜態網頁，解壓後直接開啟 index.html。推論在本機執行，無須伺服器、Node.js、帳號或 API 金鑰。使用者輸入與模型不寫入瀏覽器資料庫。
+
+## 1.2.0 共用文件 AI
+
+Knowledge4Agent 1.4.0 與 Pdf4Agent 1.31.0 使用同一份檢索、分類、相似度、排序及有來源的問答程式。Pdf4Agent 也匯入[印刷與手寫 OCR、繁中校正、翻譯、文件四角、書頁攤平及手部評分](engines/README.md)。使用者仍在原本的應用程式開啟文件。模型中心提供共用程式和模型選擇，沒有額外的文件上傳步驟。選配文件包的原始下載位置、大小和雜湊值見[登錄檔](engines/registry.json)。
+
+網頁載入 retrieval.js 後，可在記憶體建立索引。下例回傳來源，在已載入本機語言模型時也會產生回答。
+
+```js
+const index = Model4AgentRetrieval.createIndex([
+  {id: 'a', title: '規則', pages: ['借書期限為 14 天。']}
+])
+const result = await Model4AgentRetrieval.answer('借書期限為幾天？', {
+  retrieve: index.retrieve, scope: {id: 'a'}, models: globalThis.Model4Agent
+})
+```
+
+index.search、classify、related 和 retrieve 可獨立使用。外部問答需傳入已有逐次確認介面的 connection，並在 allowExternal 回呼即時檢查敏感狀態。預設禁止外部問答。持久化、刪除與來源導覽由使用端處理。
+
+開發時執行 `npm run verify` 檢查檢索、引擎、授權和登錄檔。設定 PDF4AGENT_PACKS 為選配包資料夾可逐包核對。舊版 Qwen 的建置來源已移至此處，使用 `npm run build:legacy -- 原始檔.gguf` 重建，產物須與原先的 1.1.0 模型包逐位元組相同。
 
 ## 1.1.0 新增的問答方式
 
 預設「瀏覽器離線」。也可以選用本機 Ollama 或 LM Studio，以及透過選用中繼使用 OpenAI、Anthropic、Google Gemini 和 DeepSeek。混合模式可先用本機向量與重排模型篩選原文。外傳前需要逐次確認完整請求，敏感模式禁止查詢服務與送出內容。服務選單可手動修改模型代號。未進行確認就取消、關閉或切換至敏感模式，不會送出問題。
 
-**[設定本機服務、配對與商用 API](CONNECT.md)**。如需使用中繼，另外安裝 Node.js 22 或更新版，在解壓資料夾執行 `node relay.mjs`，將本次配對碼填入可信頁面即可。商用金鑰僅在中繼端設定。瀏覽器離線功能仍可直接執行。主程式 1.1.0 沿用 [1.0.0 模型發行檔](https://github.com/forself/Model4Agent/releases/tag/v1.0.0)，無須重新下載模型。
+**[設定本機服務、配對與商用 API](CONNECT.md)**。如需使用中繼，另外安裝 Node.js 22 或更新版，在解壓資料夾執行 `node relay.mjs`，將本次配對碼填入可信頁面即可。商用金鑰僅在中繼端設定。瀏覽器離線功能仍可直接執行。主程式 1.2.0 沿用 [1.0.0 模型發行檔](https://github.com/forself/Model4Agent/releases/tag/v1.0.0)，無須重新下載模型。
 
 ## 離線使用
 
 1. 解壓主程式。開啟 index.html，按模型名稱查看需求、來源與 SHA-256，再按下載連結。進度由瀏覽器下載管理員顯示。若電腦離線，可從其他裝置複製下載好的檔案。
 2. **保留完整的模型 ZIP**。按「載入模型 ZIP」選檔，檔案會自動配對到清單。核對、載入與初始化進度會在頁面上顯示。可以取消、卸載或更換同用途的模型。
-3. 在「本機試跑」檢查回答或排名，或在 [Knowledge4Agent](https://forself.github.io/Knowledge4Agent/) 1.3.0、[Pdf4Agent](https://forself.github.io/Pdf4Agent/) 1.30.0 的「文件問答」載入同一組 ZIP。不同分頁各自載入，不共享文件、工作階段或金鑰。
+3. 在「本機試跑」檢查回答或排名，或在 [Knowledge4Agent](https://forself.github.io/Knowledge4Agent/) 1.4.0、[Pdf4Agent](https://forself.github.io/Pdf4Agent/) 1.31.0 的「文件問答」載入同一組 ZIP。不同分頁各自載入，不共享文件、工作階段或金鑰。
 4. 「卸載」會停止該模型工作執行緒，保留磁碟上的原始 ZIP。關閉分頁後需重新選檔。敏感文件請在整合端啟用敏感模式或開啟 index.html#private ，此時只顯示本機載入功能。檢查瀏覽器擴充程式與執行環境後再處理私人文件。
 
 | 模型包 | 用途 | 大小 | 建議可用記憶體 |

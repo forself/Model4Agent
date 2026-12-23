@@ -8,7 +8,7 @@ const args=process.argv.slice(2),arg=(n,d)=>args.includes(n)?args[args.indexOf(n
 const site=new URL(arg('--url',pathToFileURL(resolve(arg('--root','.'),'index.html')).href));
 const local=site.protocol==='file:',full=args.includes('--packs');
 const channel=arg('--browser','chrome'),width=Number(arg('--width','1366'));
-const resultDir='output/110-'+(local?'file':site.hostname)+'-'+channel+'-'+width+'-'+(full?'full':'ui');
+const resultDir='output/120-'+(local?'file':site.hostname)+'-'+channel+'-'+width+'-'+(full?'full':'ui');
 await mkdir(resultDir,{recursive:true});
 const check={pass:false,channel,width,site:site.href,tests:[],inference:[],errors:[],network:[],extraScript:0};
 const browser=await chromium.launch({channel});

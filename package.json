@@ -1,6 +1,6 @@
 {
   "name": "model4agent",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "modelPackVersion": "1.0.0",
   "type": "module",
@@ -15,7 +15,10 @@
     "test": "npm run verify && node tests/browser.mjs",
     "test:providers": "node tests/relay.mjs && node tests/providers.mjs",
     "relay": "node relay.mjs",
-    "test:packs": "node tests/browser.mjs --packs"
+    "test:packs": "node tests/browser.mjs --packs",
+    "build:legacy": "node scripts/build-legacy.mjs",
+    "test:retrieval": "node tests/retrieval.mjs",
+    "test:engines": "node tests/engines.mjs"
   },
   "devDependencies": {
     "@wllama/wllama": "4.1.0",

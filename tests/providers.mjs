@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 const args=process.argv.slice(2),arg=(k,d)=>args.includes(k)?args[args.indexOf(k)+1]:d;
 const site=new URL(arg('--url',pathToFileURL(resolve(arg('--root','.'),'index.html')).href));
 const local=site.protocol==='file:', width=Number(arg('--width',1366)), mobile=width<=768, channel=arg('--browser','chrome');
-const dir='output/connect-'+(local?'file':site.hostname)+'-'+channel+'-'+width;
+const dir='output/connect120-'+(local?'file':site.hostname)+'-'+channel+'-'+width;
 await mkdir(dir,{recursive:true});
 const report={pass:false,channel,width,fixture:true,tests:[],externalStartup:0,posts:0,lists:0,unexpected:[],errors:[]};
 const browser=await chromium.launch({channel});

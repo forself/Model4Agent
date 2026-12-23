@@ -1,0 +1,57 @@
+{
+  "bricks": {
+    "repository": "https://github.com/forself/Bricks4Agent",
+    "commit": "0420b3d591e5db1d57f0452f74f56726f21326d0",
+    "components": [
+      "BasicButton",
+      "TextInput",
+      "TextArea",
+      "Dropdown",
+      "FileInput",
+      "Progress",
+      "Icon"
+    ],
+    "sources": [
+      "common/BasicButton/BasicButton.js",
+      "common/BasicButton/index.js",
+      "common/Icon/Icon.js",
+      "common/Icon/index.js",
+      "common/Progress/Progress.js",
+      "common/Progress/index.js",
+      "common/index.js",
+      "data/index.js",
+      "editor/index.js",
+      "form/Dropdown/Dropdown.js",
+      "form/Dropdown/index.js",
+      "form/FileInput/FileInput.js",
+      "form/FileInput/index.js",
+      "form/TextArea/TextArea.js",
+      "form/TextArea/index.js",
+      "form/TextInput/TextInput.js",
+      "form/TextInput/index.js",
+      "form/index.js",
+      "i18n/index.js",
+      "i18n/locales/en.js",
+      "i18n/locales/zh-TW.js",
+      "index.js",
+      "input/index.js",
+      "layout/index.js",
+      "sections/index.js",
+      "social/index.js",
+      "utils/component-state.js",
+      "utils/field-error.js",
+      "utils/security.js",
+      "utils/theme-bus.js",
+      "viz/index.js"
+    ]
+  },
+  "esbuild": "0.28.2",
+  "files": {
+    "licenses/esbuild-MIT.txt": "b40ec5baec7bb34fa5b1c09521fa3cd52d5fad7adafed74932a2010d3612a681",
+    "licenses/Pdf4Agent-MIT.txt": "3ccc41794daadd295bf2d90dbd76e73a4216fd76408f9f8a4201e152c6a04df3",
+    "vendor/palette.css": "a7bc790a6042406fc9433f09efdc6dbfa00ce77ca299388ae955390b99d4ff35",
+    "vendor/theme.css": "401de1e66cd218b7d6faac83e12c8cdd01ddd10e0028fab5e65972a4489814db",
+    "vendor/buttons.css": "6b7b399a3974c6a0c9cd6759b8e89a8fe823152af9d034d690b9b3924bc9e7ed",
+    "vendor/bricks.js": "3949d7c1431eb3792c9ea1082cb98a63d6b5c5155332088cdd468c9fa2005a9a"
+  }
+}

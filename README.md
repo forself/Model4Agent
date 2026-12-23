@@ -1,0 +1,46 @@
+# Model4Agent
+
+[模型管理中心](https://forself.github.io/Model4Agent/) · [下載主程式](https://github.com/forself/Model4Agent/releases/download/v1.0.0/Model4Agent.zip) · [發行檔與 SHA-256](https://github.com/forself/Model4Agent/releases/tag/v1.0.0) · [中英文授權通知](THIRD_PARTY_NOTICES.md)
+
+在瀏覽器本機選用文件問答、語意向量和重排模型。主程式是純靜態網頁，解壓後直接開啟 index.html。推論在本機執行，無須伺服器、Node.js、帳號或 API 金鑰。使用者輸入與模型不寫入瀏覽器資料庫。
+
+## 使用
+
+1. 解壓主程式。開啟 index.html，按模型名稱查看需求、來源與 SHA-256，再按下載連結。進度由瀏覽器下載管理員顯示。若電腦離線，可從其他裝置複製下載好的檔案。
+2. **保留完整的模型 ZIP**。按「載入模型 ZIP」選檔，檔案會自動配對到清單。核對、載入與初始化進度會在頁面上顯示。可以取消、卸載或更換同用途的模型。
+3. 在「本機試跑」檢查回答或排名，或在 [Knowledge4Agent](https://forself.github.io/Knowledge4Agent/) 1.2.0、[Pdf4Agent](https://forself.github.io/Pdf4Agent/) 1.29.0 的「文件問答」載入同一組 ZIP。不同分頁各自載入，不共享文件、工作階段或金鑰。
+4. 「卸載」會停止該模型工作執行緒，保留磁碟上的原始 ZIP。關閉分頁後需重新選檔。敏感文件請在整合端啟用敏感模式或開啟 index.html#private ，此時只顯示本機載入功能。檢查瀏覽器擴充程式與執行環境後再處理私人文件。
+
+| 模型包 | 用途 | 大小 | 建議可用記憶體 |
+|---|---|---:|---:|
+| [Qwen2.5 0.5B Instruct](https://github.com/forself/Knowledge4Agent/releases/download/v1.1.0/Knowledge4Agent-Qwen.zip) | 短答，沿用舊包 | 478.5 MiB | 2 GiB |
+| [Qwen2.5 1.5B Instruct](https://github.com/forself/Model4Agent/releases/download/v1.0.0/Model4Agent-Qwen15.zip) | 文件問答 | 1.05 GiB | 4 GiB |
+| [Multilingual MiniLM](https://github.com/forself/Model4Agent/releases/download/v1.0.0/Model4Agent-MiniLM.zip) | 384 維向量 | 136.4 MiB | 1 GiB |
+| [mMARCO mMiniLMv2](https://github.com/forself/Model4Agent/releases/download/v1.0.0/Model4Agent-mMARCO.zip) | 重排候選段落 | 144.2 MiB | 1 GiB |
+
+需要支援 WebAssembly SIMD、Web Worker、Web Crypto 的新版桌面瀏覽器。手機需能將相鄰程式檔案一併開啟，且可能因記憶體限制而無法推論。預留量是估計值，同時載入會增加需求。每種用途最多同時執行一個模型，同用途換包時先釋放舊模型。包體大時下載及 CPU 推論耗時，模型越大未必越準確。
+
+以合成退款期限問題在桌機 Chrome 斷網試跑一次，兩個 LLM 都答出七天，0.5B 與 1.5B 的回答時間分別約 3.7 和 9.9 秒。兩個檢索模型皆將正確段落排在第一。這是操作範例，不能推算一般準確率或其他硬體上的速度。請核對原文。
+
+## 純前端引用
+
+依序載入 catalog.js、manager.js，亦可使用內附的 Bricks4Agent、panel.js 與 panel.css。完整範例見 index.html 與 app.js。清單由版本固定的本機指令碼提供，不必跨網域讀取 JSON。每個模型 ZIP 包含其權重、執行引擎、說明與授權。載入前以每 8 MiB 的 SHA-256 比對所有位元組，執行前再核對 Worker 與 WASM。請從可信發行來源取得主程式。自行下載的任意 GGUF、ONNX 或改寫的 ZIP 不在支援清單內。
+
+```js
+const models = globalThis.Model4Agent;
+const choices = models.catalog;
+await models.load(file, {onProgress: console.log});
+const vectors = await models.embed(['退款期限', '可於七天內申請退費。']);
+const scores = await models.rank('何時能退款？', ['七天內可退費。', '週末不出貨。']);
+const answer = await models.generate({system:'請依原文作答。', prompt:'原文為七天內可退費。期限多久？'});
+models.unload();
+```
+
+上例的三個推論呼叫互相獨立，各需先用 load 選取相對應的 ZIP。可用 active('llm')、active('embedding')、active('reranker') 查看狀態，unload(kind) 只釋放指定用途。語意向量為單位向量，重排為原始模型分數，僅適合在相同問題下比較。每次最多 128 段。向量保留開頭 128 個詞元（含特殊符號），重排每組最多 512 詞元，問句最多 126 詞元。LLM 上下文為 2048 詞元，輸出最多 160 詞元。
+
+## 重建與驗證
+
+- 只在開發時使用 Node.js。執行 npm ci、npm test、npm run build。ZIP 包含原始碼與測試。npm run vendor:ui 由相鄰 Bricks4Agent 指定提交的公開元件入口重建，vendor/sources.json 記錄來源與檔案指紋。
+- scripts/models.json 是模型設定。依 repo、revision、weight 從上游固定版本下載到 output/ 下的 local 相對位置，另將對應 tokenizer.json 放至 vocab 位置。npm run build:packs 在核對權重後建立各 ZIP、清單及指紋。舊版 0.5B 使用 scripts/qwen-original.json 固定的原始發行檔。更新版本時須重驗授權、權重、引擎與實際推論。
+- npm run test:packs 在 Chrome 斷網實測，使用相鄰 Knowledge4Agent/dist/Knowledge4Agent-Qwen.zip 與本專案 dist/ 三個新包。可另加 -- --legacy 路徑、--browser msedge、--width 390、--root 解壓資料夾 或 --url 網站網址。測試使用合成資料，正式站載入後切斷連線再推論。
+- [原始碼授權](LICENSE) · [選配包來源及修改說明](model-notices/README.md) · [授權稽核](scripts/verify.mjs)

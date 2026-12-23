@@ -1,0 +1,46 @@
+import fs from 'node:fs';
+import {createHash} from 'node:crypto';
+import assert from 'node:assert/strict';
+import {fileURLToPath} from 'node:url';
+import JSZip from 'jszip';
+import './verify.mjs';
+process.chdir(fileURLToPath(new URL('../',import.meta.url)));
+const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
+const files=['.gitignore','.gitattributes','.nojekyll','LICENSE','README.md','THIRD_PARTY_NOTICES.md','index.html','app.js','app.css','catalog.js','manager.js','panel.js','panel.css','package.json','package-lock.json'];
+for (const dir of ['scripts','tests','vendor','licenses','model-notices']) {
+  for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
+    const name=dir+'/'+entry.name;
+    assert.ok(entry.isFile() && /^[\w.-]+$/.test(entry.name) && /\.(?:js|css|json|txt|mjs|md)$/.test(entry.name),name);
+    files.push(name);
+  }
+}
+const zip=new JSZip();
+const date=new Date('2026-01-01T00:00:00Z');
+const entries={};
+for(const path of files.sort()){
+  const bytes=fs.readFileSync(path);
+  entries[path]=hash(bytes);
+  zip.file(path,bytes,{date,createFolders:false});
+}
+const {version}=JSON.parse(fs.readFileSync('package.json'));
+const pin=JSON.stringify({version,entries},null,2)+'\n';
+zip.file('manifest.json',pin,{date});
+const bytes=await zip.generateAsync({type:'nodebuffer',compression:'DEFLATE',compressionOptions:{level:9}});
+const checked=await JSZip.loadAsync(bytes,{checkCRC32:true});
+assert.equal(await checked.file('manifest.json').async('string'),pin);
+assert.equal(Object.keys(checked.files).length,files.length+1);
+const dest='output/extracted-'+hash(bytes).slice(0,12);
+for(const f of [...files,'manifest.json']){
+  const actual=await checked.file(f).async('nodebuffer');
+  if(f!=='manifest.json')assert.equal(hash(actual),entries[f],f);
+  const target=dest+'/'+f;
+  fs.mkdirSync(target.slice(0,target.lastIndexOf('/')),{recursive:true});
+  fs.writeFileSync(target,actual);
+}
+for(const d of ['dist','downloads']){
+  fs.mkdirSync(d,{recursive:true});
+  fs.writeFileSync(d+'/Model4Agent.zip',bytes);
+  fs.writeFileSync(d+'/Model4Agent.zip.sha256',hash(bytes)+'  Model4Agent.zip\n');
+}
+fs.writeFileSync('manifest.json',pin);
+console.log({files:files.length+1,bytes:bytes.length,sha256:hash(bytes),dest});

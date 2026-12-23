@@ -1,7 +1,8 @@
 {
   "name": "model4agent",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
+  "modelPackVersion": "1.0.0",
   "type": "module",
   "description": "Opt-in local LLM, embedding and reranking packs for offline browser applications",
   "repository": "github:forself/Model4Agent",
@@ -12,6 +13,8 @@
     "verify": "node scripts/verify.mjs",
     "build": "node scripts/package.mjs",
     "test": "npm run verify && node tests/browser.mjs",
+    "test:providers": "node tests/relay.mjs && node tests/providers.mjs",
+    "relay": "node relay.mjs",
     "test:packs": "node tests/browser.mjs --packs"
   },
   "devDependencies": {

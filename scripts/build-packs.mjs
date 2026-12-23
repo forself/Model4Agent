@@ -11,7 +11,7 @@ import JSZip from 'jszip';
 process.chdir(fileURLToPath(new URL('../',import.meta.url)));
 const read=p=>fs.readFileSync(p), json=p=>JSON.parse(read(p));
 const hash=b=>createHash('sha256').update(b).digest('hex');
-const {version,devDependencies:deps}=json('package.json');
+const {modelPackVersion:version,devDependencies:deps}=json('package.json');
 const date=new Date('2026-01-01T00:00:00Z');
 const blockSize=8*1024*1024;
 fs.mkdirSync('dist',{recursive:true});

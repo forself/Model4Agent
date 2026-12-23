@@ -62,3 +62,6 @@ footer {border-top:1px solid var(--cl-border-light);font-size:var(--cl-font-size
 #advice {margin-bottom:var(--cl-space-lg);font-weight:650;}
 .m4a-active {gap:var(--cl-space-lg);}
 @media(min-width:841px){.m4a-list .m4a-group+.m4a-group{margin-top:calc(2 * var(--cl-space-xl));}}
+
+#optional>summary {cursor:pointer;line-height:1.5;min-height:44px; color:var(--cl-teal-800); padding-block:var(--cl-space-xl);}
+#privacy {font-size:var(--cl-font-size-lg);color:var(--cl-teal-800);}

@@ -1,14 +1,20 @@
 # Model4Agent
 
-[模型管理中心](https://forself.github.io/Model4Agent/) · [下載主程式](https://github.com/forself/Model4Agent/releases/download/v1.0.0/Model4Agent.zip) · [發行檔與 SHA-256](https://github.com/forself/Model4Agent/releases/tag/v1.0.0) · [中英文授權通知](THIRD_PARTY_NOTICES.md)
+[模型管理中心](https://forself.github.io/Model4Agent/) · [下載主程式](https://github.com/forself/Model4Agent/releases/download/v1.1.0/Model4Agent.zip) · [發行檔與 SHA-256](https://github.com/forself/Model4Agent/releases/tag/v1.1.0) · [中英文授權通知](THIRD_PARTY_NOTICES.md)
 
 在瀏覽器本機選用文件問答、語意向量和重排模型。主程式是純靜態網頁，解壓後直接開啟 index.html。推論在本機執行，無須伺服器、Node.js、帳號或 API 金鑰。使用者輸入與模型不寫入瀏覽器資料庫。
 
-## 使用
+## 1.1.0 新增的問答方式
+
+預設「瀏覽器離線」。也可以選用本機 Ollama 或 LM Studio，以及透過選用中繼使用 OpenAI、Anthropic、Google Gemini 和 DeepSeek。混合模式可先用本機向量與重排模型篩選原文。外傳前需要逐次確認完整請求，敏感模式禁止查詢服務與送出內容。服務選單可手動修改模型代號。未進行確認就取消、關閉或切換至敏感模式，不會送出問題。
+
+**[設定本機服務、配對與商用 API](CONNECT.md)**。如需使用中繼，另外安裝 Node.js 22 或更新版，在解壓資料夾執行 `node relay.mjs`，將本次配對碼填入可信頁面即可。商用金鑰僅在中繼端設定。瀏覽器離線功能仍可直接執行。主程式 1.1.0 沿用 [1.0.0 模型發行檔](https://github.com/forself/Model4Agent/releases/tag/v1.0.0)，無須重新下載模型。
+
+## 離線使用
 
 1. 解壓主程式。開啟 index.html，按模型名稱查看需求、來源與 SHA-256，再按下載連結。進度由瀏覽器下載管理員顯示。若電腦離線，可從其他裝置複製下載好的檔案。
 2. **保留完整的模型 ZIP**。按「載入模型 ZIP」選檔，檔案會自動配對到清單。核對、載入與初始化進度會在頁面上顯示。可以取消、卸載或更換同用途的模型。
-3. 在「本機試跑」檢查回答或排名，或在 [Knowledge4Agent](https://forself.github.io/Knowledge4Agent/) 1.2.0、[Pdf4Agent](https://forself.github.io/Pdf4Agent/) 1.29.0 的「文件問答」載入同一組 ZIP。不同分頁各自載入，不共享文件、工作階段或金鑰。
+3. 在「本機試跑」檢查回答或排名，或在 [Knowledge4Agent](https://forself.github.io/Knowledge4Agent/) 1.3.0、[Pdf4Agent](https://forself.github.io/Pdf4Agent/) 1.30.0 的「文件問答」載入同一組 ZIP。不同分頁各自載入，不共享文件、工作階段或金鑰。
 4. 「卸載」會停止該模型工作執行緒，保留磁碟上的原始 ZIP。關閉分頁後需重新選檔。敏感文件請在整合端啟用敏感模式或開啟 index.html#private ，此時只顯示本機載入功能。檢查瀏覽器擴充程式與執行環境後再處理私人文件。
 
 | 模型包 | 用途 | 大小 | 建議可用記憶體 |
@@ -38,9 +44,13 @@ models.unload();
 
 上例的三個推論呼叫互相獨立，各需先用 load 選取相對應的 ZIP。可用 active('llm')、active('embedding')、active('reranker') 查看狀態，unload(kind) 只釋放指定用途。語意向量為單位向量，重排為原始模型分數，僅適合在相同問題下比較。每次最多 128 段。向量保留開頭 128 個詞元（含特殊符號），重排每組最多 512 詞元，問句最多 126 詞元。LLM 上下文為 2048 詞元，輸出最多 160 詞元。
 
+## 連線介面整合
+
+另載入 connection.css、providers.js 與 connection.js，將 bridge.html、bridge.js 與 providers.js 放在相同資料夾。使用 Model4AgentConnection.mount(container, {privateSession}) 掛載 Bricks4Agent 元件，用 generate({system,prompt},{signal}) 開啟確認視窗。關閉文件或問答時呼叫 reset() 清除配對和未送出的預覽。敏感模式請於掛載時傳入 privateSession: true。主頁的 connect-src 只允許 blob，連線頁面分離且固定只接觸三個本機端點。
+
 ## 重建與驗證
 
-- 只在開發時使用 Node.js。執行 npm ci、npm test、npm run build。ZIP 包含原始碼與測試。npm run vendor:ui 由相鄰 Bricks4Agent 指定提交的公開元件入口重建，vendor/sources.json 記錄來源與檔案指紋。
+- 只在開發時使用 Node.js。執行 npm ci、npm test、npm run test:providers、npm run build。ZIP 包含原始碼與測試。npm run vendor:ui 由相鄰 Bricks4Agent 指定提交的公開元件入口重建，vendor/sources.json 記錄來源與檔案指紋。
 - scripts/models.json 是模型設定。依 repo、revision、weight 從上游固定版本下載到 output/ 下的 local 相對位置，另將對應 tokenizer.json 放至 vocab 位置。npm run build:packs 在核對權重後建立各 ZIP、清單及指紋。舊版 0.5B 使用 scripts/qwen-original.json 固定的原始發行檔。更新版本時須重驗授權、權重、引擎與實際推論。
 - npm run test:packs 在 Chrome 斷網實測，使用相鄰 Knowledge4Agent/dist/Knowledge4Agent-Qwen.zip 與本專案 dist/ 三個新包。可另加 -- --legacy 路徑、--browser msedge、--width 390、--root 解壓資料夾 或 --url 網站網址。測試使用合成資料，正式站載入後切斷連線再推論。
 - [原始碼授權](LICENSE) · [選配包來源及修改說明](model-notices/README.md) · [授權稽核](scripts/verify.mjs)

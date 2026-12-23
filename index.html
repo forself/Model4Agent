@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src data: blob:; worker-src blob:; connect-src blob:; base-uri 'none'; object-src 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src data: blob:; worker-src blob:; connect-src blob:; frame-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="挑選文件問答、語意向量和段落重排模型。完整離線包在本機瀏覽器內執行。">
   <title>模型管理中心 · Model4Agent</title>
@@ -11,11 +11,14 @@
   <link rel="stylesheet" href="vendor/theme.css">
   <link rel="stylesheet" href="vendor/buttons.css">
   <link rel="stylesheet" href="panel.css">
+  <link rel="stylesheet" href="connection.css">
   <link rel="stylesheet" href="app.css">
   <script defer src="vendor/bricks.js"></script>
   <script defer src="catalog.js"></script>
   <script defer src="manager.js"></script>
   <script defer src="panel.js"></script>
+  <script defer src="providers.js"></script>
+  <script defer src="connection.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body spellcheck="false" translate="no">
@@ -31,14 +34,18 @@
     </div>
   </header>
   <main id="main" class="wrap" tabindex="-1">
-    <h1>模型管理中心</h1>
+    <div class="bar"><h1>模型管理中心</h1><div id="privacy"></div></div>
     <p id="scope">請解壓完整主程式後開啟 index.html。</p>
     <p id="warning" role="alert" hidden>發現額外指令碼，請先確認瀏覽器環境或改用解壓後的離線版，再輸入私人資料。</p>
     <noscript>請開啟 JavaScript 以使用本機推論。</noscript>
-    <div id="manager"></div>
+    <div id="connection"></div>
+    <details id="optional" open>
+      <summary>選配本機檢索模型</summary>
+      <div id="manager"></div>
+    </details>
     <section id="trial" aria-labelledby="tryTitle">
       <div class="bar">
-        <h2 id="tryTitle">在本機試跑</h2>
+        <h2 id="tryTitle">試跑模型</h2>
         <span id="trialModel"></span>
       </div>
       <p id="trialHelp"></p>
@@ -53,6 +60,7 @@
     </section>
     <section id="guide" aria-labelledby="guideTitle">
       <h2 id="guideTitle">如何離線使用</h2>
+      <p>預設在瀏覽器執行。若要搭配 Ollama、LM Studio 或商用模型，請看<a href="CONNECT.md" target="_blank" rel="noreferrer">連線與配對說明</a>。每次送出前都會顯示完整內容。</p>
       <ol>
         <li>只解壓主程式。模型請按需下載，保留完整 ZIP，下載完成後就能斷網使用。</li>
         <li>開啟主程式的 index.html，按「載入模型 ZIP」。在 Knowledge4Agent 或 Pdf4Agent，可從「文件問答」載入同一個檔案。</li>
@@ -64,9 +72,9 @@
   </main>
   <footer>
     <div class="wrap bar">
-      <span>Model4Agent 1.0.0</span>
+      <span>Model4Agent 1.1.0</span>
       <nav id="external" aria-label="專案資源" hidden>
-        <a href="https://github.com/forself/Model4Agent/releases/download/v1.0.0/Model4Agent.zip" rel="noreferrer">下載主程式</a>
+        <a href="https://github.com/forself/Model4Agent/releases/download/v1.1.0/Model4Agent.zip" rel="noreferrer">下載主程式</a>
         <a href="https://github.com/forself/Model4Agent" rel="noreferrer">GitHub</a>
       </nav>
     </div>

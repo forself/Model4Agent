@@ -8,14 +8,14 @@ const args=process.argv.slice(2),arg=(n,d)=>args.includes(n)?args[args.indexOf(n
 const site=new URL(arg('--url',pathToFileURL(resolve(arg('--root','.'),'index.html')).href));
 const local=site.protocol==='file:',full=args.includes('--packs');
 const channel=arg('--browser','chrome'),width=Number(arg('--width','1366'));
-const resultDir='output/'+(local?'file':site.hostname)+'-'+channel+'-'+width+'-'+(full?'full':'ui');
+const resultDir='output/110-'+(local?'file':site.hostname)+'-'+channel+'-'+width+'-'+(full?'full':'ui');
 await mkdir(resultDir,{recursive:true});
 const check={pass:false,channel,width,site:site.href,tests:[],inference:[],errors:[],network:[],extraScript:0};
 const browser=await chromium.launch({channel});
 const ctx=await browser.newContext({offline:local,serviceWorkers:'block',viewport:{width,height:900},hasTouch:width<=768,isMobile:width<=768});
 const p=await ctx.newPage();
 const allowed=new Set(['','index.html','app.js','manager.js','catalog.js','panel.js','app.css','panel.css',
-  'vendor/buttons.css','vendor/bricks.js','vendor/palette.css','vendor/theme.css'].map(x=>new URL(x,site).href));
+  'connection.css','connection.js','providers.js','vendor/buttons.css','vendor/bricks.js','vendor/palette.css','vendor/theme.css'].map(x=>new URL(x,site).href));
 let started=false;
 await ctx.route(/^https?:/i,route=>{
   const r=route.request();

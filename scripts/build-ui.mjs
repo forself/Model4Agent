@@ -32,7 +32,7 @@ const git = (...args) => execFileSync('git', ['-C', bricks, ...args], {encoding:
 if (git('rev-parse','HEAD') !== pin || git('status','--porcelain','--','packages/javascript/browser/ui_components'))
   throw Error('Require clean Bricks4Agent UI at ' + pin);
 
-const components = ['BasicButton','TextInput','TextArea','Dropdown','FileInput','Progress','Icon'];
+const components = ['BasicButton','TextInput','TextArea','Dropdown','FileInput','Progress','Icon','NativeDialog'];
 const files = {};
 function output(file, data) {
   files[file] = digest(data);

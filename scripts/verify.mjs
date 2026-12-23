@@ -9,13 +9,23 @@ const read=p=>fs.readFileSync(p,'utf8');
 const json=p=>JSON.parse(read(p));
 const sha=p=>createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 execFileSync(process.execPath,['scripts/build-ui.mjs','--check'],{stdio:'inherit'});
-for(const file of ['panel.js','catalog.js','app.js','manager.js'])execFileSync(process.execPath,['--check',file]);
-const html=read('index.html'),app=read('app.js')+read('panel.js'),loader=read('manager.js');
+for(const file of ['connection.js','bridge.js','providers.js','relay.mjs','panel.js','catalog.js','app.js','manager.js'])execFileSync(process.execPath,['--check',file]);
+const html=read('index.html'),app=read('app.js')+read('panel.js')+read('connection.js')+read('providers.js'),loader=read('manager.js');
 assert.doesNotMatch(html,/<(?:button|input|select|textarea|style|svg)\b|\s(?:style|on\w+)=|<(?:script|link)[^>]+https:/i);
 assert.doesNotMatch(app,/innerHTML|createElement\(['"](?:button|textarea|select|input)['"]\)/);
 assert.doesNotMatch(loader+app,/fetch\(|XMLHttpRequest|sendBeacon|localStorage|indexedDB|eval\(/);
-assert.match(html,/connect-src blob:/);
-assert.doesNotMatch(read('app.css')+read('panel.css'),/#[0-9a-f]{3,8}\b|url\s*\(|@import(?!\s+['"]\.)/i);
+assert.match(html,/connect-src blob:; frame-src 'self';/);
+const bridge=read('bridge.html');
+assert.equal(bridge.match(/connect-src [^;]+;/)?.[0],
+  'connect-src http://127.0.0.1:17431 http://127.0.0.1:11434 http://127.0.0.1:1234;');
+assert.doesNotMatch(html+bridge,/<script[^>]+(?:https?:|relay\.mjs)/);
+assert.doesNotMatch(read('bridge.js'),/localStorage|indexedDB|sendBeacon/);
+assert.match(read('bridge.js'),/redirect:'error'/);
+assert.match(read('relay.mjs'),/127\.0\.0\.1/);
+assert.match(read('connection.js'),/e\.isTrusted/);
+assert.match(read('CONNECT.md'),/敏感模式/);
+assert.match(read('CONNECT.md'),/## English/);
+assert.doesNotMatch(read('app.css')+read('panel.css')+read('connection.css'),/#[0-9a-f]{3,8}\b|url\s*\(|@import(?!\s+['"]\.)/i);
 for(const file of ['THIRD_PARTY_NOTICES.md','model-notices/README.md']){
   assert.match(read(file),/繁體中文/); assert.match(read(file),/English/);
   for(const [,link]of read(file).matchAll(/\]\(([^)]+)\)/g))
@@ -40,7 +50,7 @@ for(const [i,pin] of pins.entries()){
   assert.equal(attr[m.id].source,'https://huggingface.co/'+m.repo+'/tree/'+m.revision);
   assert.equal(pin.chunks.length,Math.ceil(pin.bytes/pin.blockSize));
   assert.ok([pin.sha256,pin.workerSHA,pin.wasmSHA,pin.modelSHA,...pin.chunks].every(x=>/^[0-9a-f]{64}$/.test(x)));
-  assert.equal(pin.url,m.legacy?json(m.legacy).url:'https://github.com/forself/Model4Agent/releases/download/v'+json('package.json').version+'/'+m.archive);
+  assert.equal(pin.url,m.legacy?json(m.legacy).url:'https://github.com/forself/Model4Agent/releases/download/v'+json('package.json').modelPackVersion+'/'+m.archive);
   if(m.legacy){for(const [k,v]of Object.entries(json(m.legacy)))assert.deepEqual(pin[k],v);continue;}
   assert.equal(pin.modelSHA,m.sha);
   assert.equal(pin.src,sha(m.kind==='llm'?'scripts/inference.mjs':'scripts/semantic.mjs'));

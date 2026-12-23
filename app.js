@@ -6,7 +6,7 @@
   const privateSession=location.hash==='#private';
   if (!api||!ui||!globalThis.Model4AgentPanel)return;
   $('scope').textContent=privateSession?'敏感模式僅載入本機 ZIP，關閉分頁即清除模型與輸入。':
-    '只下載需要的模型。文件問答、語意比對和段落重排都在這台裝置執行。';
+    '預設在瀏覽器執行，可切換到本機伺服器或雲端。每次傳送前都能核對內容。';
   $('external').hidden=privateSession;
   const report=$('advice');
   const memory=navigator.deviceMemory;
@@ -16,7 +16,7 @@
   if(!globalThis.WebAssembly||!globalThis.Worker||!globalThis.crypto?.subtle) {
     report.textContent='此瀏覽器缺少本機推論功能，請改用新版 Chrome 或 Edge。';
   }
-  if(Array.from(document.scripts).some(node=>!['vendor/bricks.js','catalog.js','manager.js','panel.js','app.js'].includes(node.getAttribute('src')))){
+  if(Array.from(document.scripts).some(node=>!['vendor/bricks.js','catalog.js','manager.js','panel.js','providers.js','connection.js','app.js'].includes(node.getAttribute('src')))){
     $('warning').hidden=false;
   }
   const components=[];
@@ -27,6 +27,9 @@
     components.push(view);
     return view;
   }
+  if(!privateSession)mount('privacy','BasicButton',{type:'custom',styleMode:'stylesheet',variant:'secondary',
+    customLabel:'進入敏感模式',showIcon:false,onClick:()=>{location.hash='#private';}});
+  else $('privacy').textContent='敏感模式 · 僅限本機';
   const input=(slot,id,maxLength)=>{
     const view=mount(slot,'TextArea',{rows:3,maxLength,sizing:'fixed',sizingToggle:false});
     view.textarea.id=id;
@@ -42,18 +45,20 @@
   }
   let epoch=0,running=false;
   const run=button('run','開始試跑','primary',execute);
-  const stop=button('stop','停止並卸載','plain',()=>{
+  const stop=button('stop','停止試跑','plain',()=>{
     ++epoch;
-    api.unload(panel.selected.kind);
+    if(link.remote)link.cancel();
+    else api.unload(panel.selected.kind);
     end();
     clear();
-    $('runtime').textContent='已停止並卸載試跑模型。';
+    $('runtime').textContent=link.remote?'已停止等待，已傳送的內容無法撤回。':'已停止並卸載試跑模型。';
   });
   const hints={
     llm:'依據原文回答。請核對回答中的數字與日期。',
     embedding:'比較問題與每一段文字的向量，餘弦相似度越大，語意越接近。',
     reranker:'逐段評估問題與原文的相關程度。分數僅供同一次查詢排序。'
   };
+  const link=Model4AgentConnection.mount($('connection'),{privateSession,onChange:refresh});
   const panel=Model4AgentPanel.mount($('manager'),{privateSession,onChange:refresh,onSelect:refresh});
   function clear(){
     $('result').hidden=true;
@@ -62,16 +67,27 @@
   }
   function refresh(){
     if (!running)clear();
-    const m=panel.selected, ready=api.active(m.kind)?.id===m.id;
-    $('trialModel').textContent=m.name;
-    $('trialHelp').textContent=hints[m.kind];
+    const m=panel.selected, ready=link.remote||api.active(m.kind)?.id===m.id;
+    const optional=$('optional');
+    if(optional.dataset.mode!==link.mode){
+      optional.dataset.mode=link.mode;
+      optional.open=link.mode==='device';
+      optional.hidden=link.mode==='local'||link.mode==='cloud';
+      optional.querySelector('summary').hidden=link.mode!=='hybrid';
+    }
+    $('tryTitle').textContent=link.remote?'試跑連線模型':'在本機試跑';
+    $('trialModel').textContent=link.remote?link.label:m.name;
+    $('trialHelp').textContent=link.remote?'直接輸入問題，或加入原文。混合模式會先在瀏覽器挑選最多兩段相關原文。':hints[m.kind];
+    $('scope').textContent=privateSession?'敏感模式僅載入本機 ZIP，關閉分頁即清除模型與輸入。':
+      link.remote?'回答將使用選定的服務。送出前請核對目的地與內容。':'預設在瀏覽器執行，可切換到本機伺服器或雲端。每次傳送前都能核對內容。';
+
     run.setDisabled(!ready||running||panel.busy);
     stop.element.hidden=!running;
     if(!running&&!ready)$('runtime').textContent='請先在上方載入選定的模型。';
   }
   function end(){
     running=false;
-    panel.setDisabled(false);
+    panel.setDisabled(false);link.setDisabled(false);
     query.readOnly=passages.readOnly=false;
     refresh();
   }
@@ -79,18 +95,37 @@
     if(running||panel.busy)return;
     clear();
     const question=query.value.trim(),texts=passages.value.split(/\r?\n/).map(t=>t.trim()).filter(Boolean);
-    if(!question||!texts.length||texts.length>8){
-      $('runtime').textContent='請輸入問題，以及 1 至 8 段原文。';return;
+    if(!question||(!link.remote&&!texts.length)||texts.length>8){
+      $('runtime').textContent=link.remote?'請輸入問題，原文最多 8 段。':'請輸入問題，以及 1 至 8 段原文。';return;
     }
     const m=panel.selected,ticket=++epoch, start=performance.now();
     running=true;
-    panel.setDisabled(true);
+    panel.setDisabled(true);link.setDisabled(true);
     query.readOnly=passages.readOnly=true;
     refresh();
     $('runtime').textContent='正在本機執行…';
     let output='', status='';
     try {
-      if(m.kind==='llm'){
+      if(link.remote){
+        let chosen=texts;
+        if(texts.length&&link.mode==='hybrid'){
+          const scores=texts.map(t=>[...new Set(question.toLowerCase())].filter(c=>t.toLowerCase().includes(c)).length);
+          if(api.active('embedding')){
+            const [q,...vs]=await api.embed([question,...texts]);
+            if(epoch!==ticket)return;
+            vs.forEach((v,i)=>scores[i]=v.reduce((s,x,k)=>s+x*q[k],0));
+          }
+          if(api.active('reranker')){
+            const ranked=await api.rank(question,texts);
+            if(epoch!==ticket)return;
+            ranked.forEach((score,i)=>scores[i]=score);
+          }
+          chosen=texts.map((t,i)=>({t,score:scores[i]})).sort((a,b)=>b.score-a.score).slice(0,2).map(v=>v.t);
+        }
+        output=await link.generate(chosen.length?
+          {system:'請依據原文簡短回答。',prompt:'原文：'+chosen.join('\n')+'\n問題：'+question}:
+          {prompt:question},{onProgress:({phase})=>$('runtime').textContent=phase});
+      }else if(m.kind==='llm'){
         output=await api.generate({system:'你是文件助理。只能依據原文簡短回答問題，不推測。',prompt:'原文：'+texts.join('\n')+'\n問題：'+question},
           {onToken:text=>{if(ticket===epoch){$('result').hidden=false;$('result').textContent=text;}}});
       }else{
@@ -103,7 +138,7 @@
           .map(({score,i})=>'第 '+(i+1)+' 段　'+score.toFixed(3)+'　'+texts[i]).join('\n');
       }
       status='完成 · '+((performance.now()-start)/1000).toFixed(2)+' 秒';
-    } catch(e) {status=e.message;output='';}
+    } catch(e) {status=e.name==='AbortError'?'已取消。':e.safeMessage||e.message;output='';}
     if(epoch!==ticket)return;
     end();
     $('runtime').textContent=status;
@@ -117,5 +152,6 @@
     end();
     if(privateSession)query.value=passages.value='';
   });
+  addEventListener('hashchange',()=>{if(location.hash==='#private'&&!privateSession){++epoch;api.unload();link.reset();location.reload();}});
   refresh();
 })();

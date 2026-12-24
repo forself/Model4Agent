@@ -146,8 +146,46 @@
     $('result').textContent=output;
     $('result').hidden=!output;
   }
+  ui.Locale.setLang('zh-TW');
+  const clearImage=()=>{const c=$('visionPreview');c.hidden=true;c.width=c.height=1;};
+  let imageRequest=0;
+  const vision=globalThis.Model4AgentVisionPanel.mount($('visionHost'),{ui,privateSession,onChange(){
+    ++imageRequest;clearImage();
+  },onState(s){
+    if(!s.active)clearImage();
+    const pick=$('trialPicture');if(pick)pick.disabled=s.busy||s.active!==s.selected;
+  }});
+  const sample=mount('visionTrial','FileInput',{accept:'image/jpeg,image/png,image/webp',multiple:false,async onChange(files){
+    const file=files[0];sample.clear();if(!file||!vision.active||vision.busy)return;
+    const canvas=$('visionPreview'),status=$('vpStatus');
+    canvas.hidden=true;
+    const request=++imageRequest;
+    let source;
+    try{
+      if(file.size>64*1024*1024||!['image/jpeg','image/png','image/webp'].includes(file.type))throw Error('請選 64 MiB 內的 JPG、PNG 或 WebP。');
+      source=await createImageBitmap(file);
+      if(request!==imageRequest)return;
+      const ratio=Math.min(1,256/Math.max(source.width,source.height));
+      canvas.width=Math.max(1,Math.round(source.width*ratio));
+      canvas.height=Math.max(1,Math.round(source.height*ratio));
+      const g=canvas.getContext('2d');g.drawImage(source,0,0,canvas.width,canvas.height);
+      const enhance=vision.active.kind==='enhance';
+      const image=await vision.run(g.getImageData(0,0,canvas.width,canvas.height),{task:enhance?'upscale':'remove',scale:enhance?2:1,level:2});
+      if(request!==imageRequest)return;
+      canvas.width=image.width;canvas.height=image.height;
+      g.putImageData(image,0,0);canvas.hidden=false;
+      status.textContent+=' · '+image.width+' × '+image.height+' px';
+    }catch(e){if(e.name!=='AbortError')status.textContent=e.message}
+    finally{source?.close();}
+  }});
+  sample.element.hidden=true;
+  const trialPicture=mount('visionTrial','BasicButton',{type:'custom',styleMode:'stylesheet',variant:'secondary',
+    customLabel:'選圖試跑',showIcon:false,onClick:()=>sample.element.click()});
+  trialPicture.element.id='trialPicture';trialPicture.setDisabled(true);
+  $('visionTrial').append('載入後以最長邊 256 px 的縮圖試算去背或 2 倍放大。');
   [query,passages].forEach(el=>el.addEventListener('input',clear));
-  addEventListener('pagehide',()=>{
+  addEventListener('pagehide',e=>{
+    if(!e.persisted)vision.destroy();
     ++epoch;
     panel.cancel();
     end();

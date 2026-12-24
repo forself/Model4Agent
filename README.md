@@ -4,6 +4,24 @@
 
 在瀏覽器本機選用文件問答、語意向量和重排模型。主程式是純靜態網頁，解壓後直接開啟 index.html。推論在本機執行，無須伺服器、Node.js、帳號或 API 金鑰。使用者輸入與模型不寫入瀏覽器資料庫。
 
+## 1.3.0 影像 AI
+
+由 Model4Agent 維護影像模型清單、推論程式與載入面板。主程式不含權重。在「影像 AI」選擇用途後下載對應的 ZIP，保持壓縮狀態。回到此頁按「載入模型 ZIP」核對與載入，再按「選圖試跑」。模型中心會將輸入縮至長邊最多 256 px，方便先在手機上確認相容性。敏感模式隱藏下載連結。
+
+| 影像模型 | 主要用途 | 獨立 ZIP | 權重授權 |
+| --- | --- | ---: | --- |
+| MODNet INT8 | 人像去背 | [21.0 MiB](https://github.com/forself/Model4Agent/releases/download/v1.3.0/Model4Agent-modnet-1.3.0.zip) | Apache-2.0 |
+| U²-NetP | 一般物件去背 | [19.0 MiB](https://github.com/forself/Model4Agent/releases/download/v1.3.0/Model4Agent-u2netp-1.3.0.zip) | Apache-2.0 |
+| waifu2x CUnet | 2×、4× 放大，三級降噪與壓縮瑕疵修復 | [34.4 MiB](https://github.com/forself/Model4Agent/releases/download/v1.3.0/Model4Agent-waifu2x-1.3.0.zip) | MIT |
+
+[Image4Agent](https://bricks4agent.japaneast.cloudapp.azure.com/Image4Agent/) 的「去背換底」及「放大與降噪」可載入相同 ZIP。每個分頁獨立選檔，影像全程在本機處理。切換檔案或取消運算會卸載先前的影像模型。選錯檔案時請重新選檔，不要自行修改或重新壓縮 ZIP。
+
+每包包含單執行緒 WebAssembly SIMD 推論引擎、授權原文與[中英文通知](vision/NOTICES.md)。請留意記憶體需求和處理時間，4 倍為連續兩次 2 倍推論。此版本偏重插畫，生成細節可能不符合原圖。權重使用條件不延伸至訓練資料或使用者的圖片。
+
+### Image models for offline use
+
+Download only the ZIP you need and keep it intact. In the image section of Model4Agent or Image4Agent, select the local ZIP to validate its SHA-256 and start a browser worker. Each tab opens its own file. No model or photo is uploaded or stored. The controller supports portrait and object segmentation, tiled enlargement and denoising. For details see the [API and rebuild instructions](vision/README.md) and [license notices](vision/NOTICES.md).
+
 ## 1.2.1 啟動與載入
 
 主頁開啟時只讀取一份樣式表、Bricks4Agent 元件和主程式。先為連線面板和模型清單預留空間，避免試跑表單及說明在載入時突然移動。僅在使用者選擇檔案後才載入模型。共用 API 沿用 1.2.0，既有模型包可繼續使用。
@@ -33,7 +51,7 @@ index.search、classify、related 和 retrieve 可獨立使用。外部問答需
 
 預設「瀏覽器離線」。也可以選用本機 Ollama 或 LM Studio，以及透過選用中繼使用 OpenAI、Anthropic、Google Gemini 和 DeepSeek。混合模式可先用本機向量與重排模型篩選原文。外傳前需要逐次確認完整請求，敏感模式禁止查詢服務與送出內容。服務選單可手動修改模型代號。未進行確認就取消、關閉或切換至敏感模式，不會送出問題。
 
-**[設定本機服務、配對與商用 API](CONNECT.md)**。如需使用中繼，另外安裝 Node.js 22 或更新版，在解壓資料夾執行 `node relay.mjs`，將本次配對碼填入可信頁面即可。商用金鑰僅在中繼端設定。瀏覽器離線功能仍可直接執行。主程式 1.2.1 沿用 [1.0.0 模型發行檔](https://github.com/forself/Model4Agent/releases/tag/v1.0.0)，無須重新下載模型。
+**[設定本機服務、配對與商用 API](CONNECT.md)**。如需使用中繼，另外安裝 Node.js 22 或更新版，在解壓資料夾執行 `node relay.mjs`，將本次配對碼填入可信頁面即可。商用金鑰僅在中繼端設定。瀏覽器離線功能仍可直接執行。主程式 1.3.0 的問答與檢索功能沿用 [1.0.0 模型發行檔](https://github.com/forself/Model4Agent/releases/tag/v1.0.0)，無須重新下載模型。
 
 ## 離線使用
 

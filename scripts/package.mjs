@@ -6,7 +6,7 @@ import JSZip from 'jszip';
 import './verify.mjs';
 process.chdir(fileURLToPath(new URL('../',import.meta.url)));
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-const files=['engines/registry.json','engines/README.md','.gitignore','.gitattributes','.nojekyll','LICENSE','README.md','THIRD_PARTY_NOTICES.md','index.html','startup.js','startup.css','app.js','app.css','catalog.js','manager.js','retrieval.js','panel.js','panel.css','CONNECT.md','connection.js','connection.css','bridge.html','bridge.js','providers.js','relay.mjs','package.json','package-lock.json'];
+const files=['vision/vision.js','vision/NOTICES.md','vision/README.md','vision/worker.mjs','vision/build.mjs','vision/test.mjs','vision/licenses/rembg-MIT.txt','vision/licenses/nunif-MIT.txt','vision-panel.js','vision-panel.css','engines/registry.json','engines/README.md','.gitignore','.gitattributes','.nojekyll','LICENSE','README.md','THIRD_PARTY_NOTICES.md','index.html','startup.js','startup.css','app.js','app.css','catalog.js','manager.js','retrieval.js','panel.js','panel.css','CONNECT.md','connection.js','connection.css','bridge.html','bridge.js','providers.js','relay.mjs','package.json','package-lock.json'];
 for (const dir of ['engines/js','engines/scripts','scripts','tests','vendor','licenses','model-notices']) {
   for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
     const name=dir+'/'+entry.name;

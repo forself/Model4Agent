@@ -6,8 +6,8 @@ import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const groups={
-  js:['catalog.js','manager.js','panel.js','providers.js','connection.js','app.js'],
-  css:['vendor/theme.css','vendor/buttons.css','panel.css','connection.css','app.css']
+  js:['catalog.js','manager.js','panel.js','providers.js','connection.js','vision/vision.js','vision-panel.js','app.js'],
+  css:['vendor/theme.css','vendor/buttons.css','panel.css','connection.css','vision-panel.css','app.css']
 };
 for(const [kind,files] of Object.entries(groups)){
   const contents=files.map(file=>kind==='js'?'import "./'+file+'";':'@import "./'+file+'";').join('\n');

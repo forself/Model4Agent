@@ -9,7 +9,7 @@ import {createRequire} from 'node:module';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 process.chdir(root);
-const pin = '0420b3d591e5db1d57f0452f74f56726f21326d0';
+const pin = '4bedb0b9cd8443a9666b8565d7e87f34af1d1be8';
 const lock = 'vendor/sources.json';
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 if (process.argv.includes('--check')) {
@@ -32,13 +32,17 @@ const git = (...args) => execFileSync('git', ['-C', bricks, ...args], {encoding:
 if (git('rev-parse','HEAD') !== pin || git('status','--porcelain','--','packages/javascript/browser/ui_components'))
   throw Error('Require clean Bricks4Agent UI at ' + pin);
 
-const components = ['BasicButton','TextInput','TextArea','Dropdown','FileInput','Progress','Icon','NativeDialog'];
+const components = ['BasicButton','TextInput','TextArea','Dropdown','FileInput','Progress','Icon','NativeDialog','Link','Locale'];
 const files = {};
 function output(file, data) {
   files[file] = digest(data);
   if (fs.existsSync(file) && digest(fs.readFileSync(file)) === files[file]) return;
   fs.mkdirSync(path.dirname(file), {recursive:true});
   fs.writeFileSync(file, data);
+}
+for(const [dest,name] of [['Bricks4Agent-MIT.txt','LICENSE'],['Apache-2.0.txt','licenses/Apache-2.0.txt']]){
+  if(git('status','--porcelain','--',name)) throw Error('Modified upstream notice');
+  output('licenses/'+dest,fs.readFileSync(path.join(bricks,name)));
 }
 for(const f of ['esbuild-MIT.txt','Pdf4Agent-MIT.txt'])output('licenses/'+f,fs.readFileSync('licenses/'+f));
 for (const [name, src] of Object.entries({
@@ -68,7 +72,7 @@ const sources = Object.keys(Object.values(compiled.metafile.outputs)[0].inputs)
   .filter(s => s !== 'public.mjs').sort();
 if (sources.some(s => s.startsWith('vendor/'))) throw Error('Unused vendor source included');
 for (const component of components) {
-  if (!sources.some(src => src.endsWith('/' + component + '.js'))) throw Error('Missing ' + component);
+  if (!sources.some(src => component==='Locale'?src==='i18n/index.js':src.endsWith('/' + component + '.js'))) throw Error('Missing ' + component);
 }
 output('vendor/bricks.js',compiled.outputFiles[0].contents);
 const record = {

@@ -25,15 +25,40 @@ const sources = {
     source:'https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx',
     sha256:'309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8'
   },
+  'ppmatting_v2.onnx': {
+    source:'https://github.com/yakhyo/ppmatting/releases/download/weights/ppmatting_v2.onnx',
+    sha256:'7846bea9cd2ad94a81b44deeddfa1521bbcfd15bb297c181116eecb25c6f0335'
+  },
+  'ppmatting_v1.onnx': {
+    source:'https://github.com/yakhyo/ppmatting/releases/download/weights/ppmatting_v1.onnx',
+    sha256:'24639937f579f1cc06d3b1206c5305f8bb93db6951de30da475f880d72e0a4f4'
+  },
   'scale2x.onnx': {sha256:'0966d74dd0739a20de358de88c8fa4eb6cb8c3489bb0e941da9751ad4dcdf495'},
   'noise1.onnx': {sha256:'2aa1f3661d3c231d83d28941a5c6d247c446bad6004186d56f0dff32e75e787c'},
   'noise2.onnx': {sha256:'f725ac3f49a60775e99fa982d44ff5562585ae7ce8360804616fe5b179516363'},
   'noise3.onnx': {sha256:'fc8d6b957ef101ef42ee8e2e00f17e78d569f5f8369e54dba76739aab675f94f'}
 };
+// Local header position and compressed bytes in the official release. Fetch
+// only the five required files. Always authenticate extracted bytes below.
+const photo = {
+  'scale2x.onnx':[346790517,16107346,'008cd5c0b36fed6ddcbdb2240fc5e01a98368e929396de76c281d5f4af0c83dd'],
+  'scale4x.onnx':[459539579,16107187,'2a14056c4e3af262d138e2676333ae522eec3dc22ed34699cbdcf45ffe2a829f'],
+  'noise1.onnx':[362897961,16107145,'5f2203bc8c0e7d2947a60d3f8040d8604a554c5f3a7eb34b7ef6cce62fd24172'],
+  'noise2.onnx':[298471131,16106422,'ccc046bc05ea6f3f859157d12a904f309665ae0c224c019f06c7e6e60ec57d02'],
+  'noise3.onnx':[266256574,16106577,'99ba71a394e7537c9c0c091fc803a2009487d8b0e2494418efcaebeb78ab9574']
+};
+for (const [name,[,,sha256]] of Object.entries(photo)) {
+  sources['photo-'+name] = {source:waifu, member:'onnx_models/swin_unet/photo/'+name, sha256};
+}
+// Compatibility with previously downloaded archives is part of the API.
+const legacy = JSON.parse(read('vision/legacy.json'));
 const packs = [
   {id:'modnet', kind:'portrait', name:'MODNet INT8', license:'Apache-2.0', weights:['portrait.onnx']},
   {id:'u2netp', kind:'object', name:'U²-NetP', license:'Apache-2.0', weights:['object.onnx']},
-  {id:'waifu2x', kind:'enhance', name:'waifu2x CUnet', license:'MIT', weights:['scale2x.onnx','noise1.onnx','noise2.onnx','noise3.onnx']}
+  {id:'waifu2x', kind:'enhance', name:'waifu2x CUnet', license:'MIT', weights:['scale2x.onnx','noise1.onnx','noise2.onnx','noise3.onnx']},
+  {id:'ppmatting-v2', kind:'portrait', name:'PP-MattingV2', license:'Apache-2.0', weights:['ppmatting_v2.onnx']},
+  {id:'ppmatting', kind:'portrait', name:'PP-Matting', license:'Apache-2.0', weights:['ppmatting_v1.onnx']},
+  {id:'swin-photo', kind:'enhance', name:'Swin-UNet Photo', license:'MIT', weights:Object.keys(photo).map(name=>'photo-'+name)}
 ];
 async function get(url, range) {
   const r = await fetch(url, {headers:range ? {Range:'bytes='+range} : {}});
@@ -48,7 +73,17 @@ async function prepare() {
     if (archive) Object.assign(spec, {source:waifu, member:'onnx_models/cunet/art/'+name});
     if (!fs.existsSync(path) && download) {
       let bytes;
-      if (archive) {
+      if (name.startsWith('photo-')) {
+        const [offset,compressed] = photo[name.slice(6)];
+        const buf = await get(waifu,offset+'-'+(offset+compressed+140));
+        assert.equal(buf.readUInt32LE(0),0x04034b50);
+        assert.equal(buf.readUInt16LE(8),8);
+        assert.equal(buf.readUInt32LE(18),compressed);
+        const last = 30+buf.readUInt16LE(26);
+        assert.equal(buf.toString('utf8',30,last),spec.member);
+        const start = last+buf.readUInt16LE(28);
+        bytes = inflateRawSync(buf.subarray(start,start+compressed),{maxOutputLength:20000000});
+      } else if (archive) {
         if (!chunk) {
           chunk = await get(waifu, '4776697-28669673');
           assert.equal(sha(chunk), '283eae6413c2723eae9218947bf0d756b11e9877d1b52b03017ac3109d00580a');
@@ -75,15 +110,21 @@ async function prepare() {
 }
 
 await prepare();
-const worker = (await build({
-  entryPoints:['vision/worker.mjs'], bundle:true, format:'iife', target:'es2022',
+const bundleWorker = async path => (await build({
+  entryPoints:[path], bundle:true, format:'iife', target:'es2022',
   platform:'browser', minify:true, legalComments:'inline',
   define:{'import.meta.url':'self.location.href'}, write:false
 })).outputFiles[0].contents;
+const worker = await bundleWorker('vision/worker.mjs');
+const photoWorker = await bundleWorker('vision/photo-worker.mjs');
 const wasm = read('node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm');
 assert.equal(sha(wasm), '4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d');
 const notices = {
   ...JSON.parse(read('model-notices/origins.json')), ...JSON.parse(read('model-notices/sources.json')),
+  'PaddleSeg-Apache-2.0.txt':{sha256:'c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4',
+    source:'https://raw.githubusercontent.com/PaddlePaddle/PaddleSeg/3c4db66de1d9d59d0628ed87590b6308a2f4aa2a/LICENSE'},
+  'ppmatting-Apache-2.0.txt':{sha256:'c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4',
+    source:'https://raw.githubusercontent.com/yakhyo/ppmatting/a3c9ef6b4da73ff33d5cf06a2194e57666fb5bcc/LICENSE'},
   'nunif-MIT.txt':{sha256:'813687b749276fce3ef04b0f1948298967cf333c67a214d8754127d07c412b58',
     source:'https://raw.githubusercontent.com/nagadomi/nunif/689c3f632252656e704ff108d378dd3a06ec9eb1/LICENSE'},
   'rembg-MIT.txt':{sha256:'90a3215072968fd304669c5389f04f1274a587abdd0507d99dead0f5511f8999',
@@ -91,7 +132,9 @@ const notices = {
 };
 const catalog = [];
 for (const {weights, ...entry} of packs) {
-  const archive = 'Model4Agent-'+entry.id+'-1.3.0.zip';
+  const frozen = legacy[entry.id];
+  const version = frozen ? '1.3.0' : '1.4.0';
+  const archive = 'Model4Agent-'+entry.id+'-'+version+'.zip';
   const zip = new JSZip(), entries = {}, regions = {};
   const add = (name, bytes, spec = {}) => {
     const sha256 = sha(bytes);
@@ -100,17 +143,28 @@ for (const {weights, ...entry} of packs) {
     entries[name] = {...spec, sha256, bytes:bytes.length};
   };
   const payloads = ['worker.js', 'runtime.wasm', ...weights];
-  add('worker.js', worker);
+  add('worker.js', frozen ? worker : photoWorker);
   add('runtime.wasm', wasm, {source:'https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.31.1.tgz'});
   for (const name of weights) add(name, read(cache+name), sources[name]);
-  add('NOTICES.md', read('vision/NOTICES.md'));
+  const noticeText = read(frozen ? 'vision/NOTICES-1.3.md' : 'vision/NOTICES.md');
+  for (const header of ['## 繁體中文','## English']) assert.ok(noticeText.includes(header));
+  if (!frozen) {
+    const [zh,en] = noticeText.toString().split('## English');
+    for (const term of ['PP-MattingV2','PP-Matting','Swin-UNet Photo','ppmatting_v1.onnx','ppmatting_v2.onnx','swin_unet/photo','nunif-MIT.txt','Apache-2.0']) {
+      assert.ok(zh.includes(term) && en.includes(term),'Missing bilingual notice: '+term);
+    }
+  }
+  add('NOTICES.md', noticeText);
+  if (!frozen) for (const name of ['PaddleSeg-Apache-2.0.txt','ppmatting-Apache-2.0.txt']) {
+    add('licenses/'+name,read('vision/licenses/'+name),notices[name]);
+  }
   for (const name of ['nunif-MIT.txt','rembg-MIT.txt']) add('licenses/'+name, read('vision/licenses/'+name), notices[name]);
   for (const name of ['Model4Agent-MIT.txt','Apache-2.0.txt','ort-MIT.txt','ort-ThirdPartyNotices.txt',
       'esbuild-MIT.txt','emscripten.txt','llvm.txt','musl-COPYRIGHT.txt','detect-browser.txt',
       'wasm-feature-detect-LICENSE.txt','unicode.txt','licenses-LICENSE-jsonhpp.txt','licenses-LICENSE-shaderc.txt']) {
     add('licenses/'+name, read('model-notices/'+name), notices[name]);
   }
-  const manifest = {...entry, version:'1.3.0', runtime:'onnxruntime-web@1.31.1', entries};
+  const manifest = {...entry, version, runtime:'onnxruntime-web@1.31.1', entries};
   add('manifest.json', Buffer.from(JSON.stringify(manifest, null, 2)+'\n'));
   const bytes = await zip.generateAsync({type:'nodebuffer', compression:'STORE'});
   const unpacked = await JSZip.loadAsync(bytes, {checkCRC32:true});
@@ -127,6 +181,7 @@ for (const {weights, ...entry} of packs) {
     if (payloads.includes(name)) regions[name] = [start,pos];
   }
   const sha256 = sha(bytes);
+  if (frozen) assert.equal(sha256,frozen,'Published 1.3.0 pack changed: '+entry.id);
   const path = dest + archive;
   if (check) {
     assert.equal(sha(read(path)), sha256);
@@ -136,7 +191,7 @@ for (const {weights, ...entry} of packs) {
     fs.writeFileSync(path+'.sha256', sha256+'  '+archive+'\n');
   }
   console.log(archive, bytes.length, sha256);
-  catalog.push({...entry, archive, url:'https://github.com/forself/Model4Agent/releases/download/v1.3.0/'+archive,
+  catalog.push({...entry, archive, url:'https://github.com/forself/Model4Agent/releases/download/v'+version+'/'+archive,
     bytes:bytes.length, sha256, regions});
 }
 const script = 'vision/vision.js', before = read(script).toString();

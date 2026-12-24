@@ -3,14 +3,24 @@
   'use strict';
   function mount(host,{ui=globalThis.ModelBricks,privateSession=false,onChange=()=>{},onState=()=>{}}={}){
     const api=globalThis.Model4AgentVision;
-    const controls=[],buttons=[],links=[],rows=[];
+    const controls=[],buttons=[],links=[];
     const loc=ui.Locale;
     loc.register('zh-TW','vision',{
       portrait:'人像去背',object:'物件去背',enhance:'放大與降噪',download:'下載 ZIP',load:'載入模型 ZIP',
       unload:'卸載',stop:'取消',verify:'核對與載入',process:'本機運算',title:'模型大小、授權與 SHA-256',
       ready:'已載入',done:'完成',cancelled:'已取消',error:'處理失敗',empty:'尚未載入模型',
       note:'下載進度請看瀏覽器。保留模型 ZIP，不必解壓。關閉分頁後需要重新選檔。',
-      privacy:'敏感模式僅載入本機 ZIP。',pick:'使用本機檔案'
+      privacy:'敏感模式僅載入本機 ZIP。',pick:'使用本機檔案',
+      category:'選擇用途',model:'選擇影像模型',defaultModel:'使用預設模型',
+      switchPack:'請載入所選 ZIP。目前已載入',
+      use:{
+        modnet:'輕量人像去背，適合自拍。帽子與手持物可能要手動修補。',
+        'ppmatting-v2':'均衡型人像去背，兼顧速度與輪廓細節。建議先試這款。',
+        ppmatting:'精細人像去背，適合髮絲和衣物邊緣。運算較久，建議使用電腦。',
+        u2netp:'輕量物件去背，適合商品、寵物與需要保留配件的人像。',
+        waifu2x:'適合插畫。三級降噪、2× 放大，4× 會連續放大兩次。',
+        'swin-photo':'適合照片。三級降噪、原生 2× 和 4× 放大。大圖運算較久，建議使用電腦。'
+      }
     });
     const t=k=>loc.t('vision.'+k);
     const errors={
@@ -35,6 +45,22 @@
     }
     const root=el(host,'div','vp');
     const catalog=el(root,'div','vp-options');
+    catalog.setAttribute('role','group');catalog.setAttribute('aria-label',t('category'));
+    const byId=new Map(api.catalog.map(m=>[m.id,m]));
+    const groups=new Map(),choice=new Map();
+    for(const item of api.catalog){
+      if(!groups.has(item.kind))groups.set(item.kind,[]);
+      groups.get(item.kind).push(item);
+    }
+    for(const [kind,models] of groups){
+      choice.set(kind,models[0]);
+      buttons.push(action(catalog,'vp-'+kind,t(kind),()=>select(choice.get(kind))));
+    }
+    const model=mountAt(root,'Dropdown',{size:'large',placeholder:t('defaultModel'),
+      onChange:id=>select(byId.get(id)||groups.get(selected.kind)[0])},'vpModel');
+    model.selector.setAttribute('aria-label',t('model'));
+    const hint=el(root,'div','vp-hint');
+    hint.id='vpHint';model.selector.setAttribute('aria-describedby',hint.id);
     const title=el(root,'div','vp-title');
     const summary=el(title,'span','vp-size');
     const desc=el(root,'details','vp-details');
@@ -48,39 +74,49 @@
     el(root,'small',null,t(privateSession?'privacy':'note'));
     let selected=api.catalog[0],active=null,job=null,blocked=false,destroyed=false;
     const size=m=>(m.bytes/1048576).toFixed(1)+' MiB';
-    for(const item of api.catalog){
-      const b=action(catalog,'vp-'+item.kind,t(item.kind),()=>select(item));
-      buttons.push(b);rows.push({b,item});
-      if(!privateSession){
-        const w=mountAt(title,'Link',{text:t('download'),scope:'external',href:item.url},'vp-download-'+item.kind);
-        w.element.referrerPolicy='no-referrer';links.push({w,item});
-      }
+    if(!privateSession)for(const item of api.catalog){
+      const w=mountAt(title,'Link',{text:t('download'),scope:'external',href:item.url},'vp-download-'+item.id);
+      w.element.setAttribute('aria-label',t('download')+' · '+item.name);
+      w.element.referrerPolicy='no-referrer';links.push({w,item});
     }
     const picker=mountAt(actions,'FileInput',{accept:'.zip,application/zip',multiple:false,onChange:files=>{
       const f=files[0];picker.clear();if(f)load(f);
     }},'vpFile');
     picker.element.hidden=true;
     const open=action(actions,'vpLoad',t('load'),()=>picker.element.click(),'primary');
-    const unload=action(actions,'vpUnload',t('unload'),()=>{api.unload();active=null;report(t('empty'));sync();onChange(selected,null);});
+    const unload=action(actions,'vpUnload',t('unload'),()=>{api.unload();active=null;select(selected);});
     const stop=action(actions,'vpStop',t('stop'),()=>job?.abort());
     function report(msg,error=false){
       status.textContent=msg;status.dataset.error=String(error);
     }
     function select(item){
-      selected=item;sync();
+      if(!item||destroyed||job||blocked)return;
+      selected=item;
+      choice.set(item.kind,item);
+      report(!active?t('empty'):(active===selected?t('ready'):t('switchPack'))+' · '+active.name);
+      sync();
       onChange(selected,active);
     }
     function sync(){
       const busy=!!job||blocked;
-      for(const {b,item} of rows)b.element.setAttribute('aria-pressed',String(item===selected));
+      const models=groups.get(selected.kind);
+      for(const b of buttons)b.element.setAttribute('aria-pressed',String(b.element.id==='vp-'+selected.kind));
+      if(root.dataset.selected!==selected.kind){
+        model.setItems(models.map(m=>({value:m.id,label:m.name})));
+        model.element.hidden=models.length===1;
+      }
+      if(model.getValue()!==selected.id)model.setValue(selected.id);
+      model.setDisabled(busy);
       for(const {w,item} of links)w.element.hidden=item!==selected;
-      summary.textContent=selected.name+' · '+size(selected);
+      hint.textContent=t('use.'+selected.id);
+      summary.textContent=(models.length===1?selected.name+' · ':'')+size(selected)+' · '+selected.license;
       facts.textContent=selected.archive+' · '+selected.license;
       sha.textContent=selected.sha256;
       for(const b of [...buttons,open,unload])b.setDisabled(busy);
       stop.element.hidden=!job;unload.element.hidden=!active;
       bar.element.hidden=!job;
       root.dataset.active=active?.kind||'';root.dataset.selected=selected.kind;
+      root.dataset.activeId=active?.id||'';root.dataset.selectedId=selected.id;
       root.setAttribute('aria-busy',String(busy));
       onState({selected,active,busy});
     }
@@ -110,12 +146,15 @@
     async function load(file){
       if(job||blocked)return;
       api.unload();active=null;
+      onChange(selected,null);
       try{
         await operate(t('verify'),async opt=>{
           const result=await api.load(file,opt);
-          active=api.catalog.find(m=>m.id===result.id);
+          active=byId.get(result.id);
           if(!active)throw Error(t('error'));
-          select(active);
+          selected=active;
+          choice.set(active.kind,active);
+          onChange(selected,active);
         });
       }catch{ /* details are shown by operate() */ }
     }
@@ -130,7 +169,7 @@
       root.remove();
     }
     report(t('empty'));sync();
-    return {run,destroy,select:kind=>select(api.catalog.find(m=>m.kind===kind)||selected),
+    return {run,destroy,select:kind=>select(choice.get(kind)),selectId:id=>select(byId.get(id)),
       get active(){return active},get selected(){return selected}, get busy(){return !!job},
       cancel:()=>job?.abort(),disable(value){blocked=value;sync()}};
   }

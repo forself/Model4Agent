@@ -52,7 +52,7 @@
     </section>
     <section id="images" aria-labelledby="imageTitle">
       <h2 id="imageTitle">影像 AI</h2>
-      <p>人像與物件去背、放大和降噪。模型只在選取完整 ZIP 後載入。用同一份檔案在 Image4Agent 編輯圖片。</p>
+      <p>先選用途，再選模型。下載後保留完整 ZIP，在這裡試跑或到 Image4Agent 編輯圖片。影像模型一次載入一個，換包時會釋放上一個模型。</p>
       <div id="visionHost"></div>
       <div id="visionTrial" class="vp-actions"></div>
       <canvas id="visionPreview" hidden role="img" aria-label="影像試跑結果"></canvas>
@@ -63,7 +63,7 @@
       <ol>
         <li>只解壓主程式。模型請按需下載，保留完整 ZIP，下載完成後就能斷網使用。</li>
         <li>開啟主程式的 index.html，按「載入模型 ZIP」。在 Knowledge4Agent 或 Pdf4Agent，可從「文件問答」載入同一個檔案。</li>
-        <li>每類模型能同時載入一個，同類換包會先卸載舊模型。關閉分頁即釋放模型，不會刪除你的檔案。</li>
+        <li>語言、向量與重排模型各能載入一個。影像工具共用一個模型。關閉分頁即釋放模型，不會刪除你的檔案。</li>
       </ol>
       <p id="advice"></p>
       <p>記憶體需求是預留建議，多個模型同時執行會增加用量。請使用支援 WebAssembly SIMD 的新版瀏覽器。手機可能無法載入大模型。請核對 AI 回答與原文。</p>
@@ -71,7 +71,7 @@
   </main>
   <footer>
     <div class="wrap bar">
-      <span>Model4Agent 1.3.0</span>
+      <span>Model4Agent 1.4.0</span>
       <nav id="external" aria-label="專案資源" hidden>
         <a href="https://github.com/forself/Model4Agent/releases/latest/download/Model4Agent.zip" rel="noreferrer">下載主程式</a>
         <a href="https://github.com/forself/Model4Agent" rel="noreferrer">GitHub</a>

@@ -2,25 +2,28 @@
 
 [模型管理中心](https://forself.github.io/Model4Agent/) · [下載主程式](https://github.com/forself/Model4Agent/releases/latest/download/Model4Agent.zip) · [發行檔與 SHA-256](https://github.com/forself/Model4Agent/releases/latest) · [中英文授權通知](THIRD_PARTY_NOTICES.md)
 
-在瀏覽器本機選用文件問答、語意向量和重排模型。主程式是純靜態網頁，解壓後直接開啟 index.html。推論在本機執行，無須伺服器、Node.js、帳號或 API 金鑰。使用者輸入與模型不寫入瀏覽器資料庫。
+在瀏覽器本機選用影像處理、文件問答、語意向量和重排模型。主程式是純靜態網頁，解壓後直接開啟 index.html。推論在本機執行，無須伺服器、Node.js、帳號或 API 金鑰。使用者輸入與模型不寫入瀏覽器資料庫。
 
-## 1.3.0 影像 AI
+## 1.4.0 影像 AI
 
-由 Model4Agent 維護影像模型清單、推論程式與載入面板。主程式不含權重。在「影像 AI」選擇用途後下載對應的 ZIP，保持壓縮狀態。回到此頁按「載入模型 ZIP」核對與載入，再按「選圖試跑」。模型中心會將輸入縮至長邊最多 256 px，方便先在手機上確認相容性。敏感模式隱藏下載連結。
+由 Model4Agent 維護影像模型清單、推論程式與載入面板。主程式不含權重。在「影像 AI」先選用途，再從模型選單選擇型號。若只有一款，直接下載該 ZIP。需要多款時，分別下載各自的 ZIP，保持壓縮狀態。回到此頁按「載入模型 ZIP」核對與載入，再按「選圖試跑」。模型中心會將輸入縮至長邊最多 256 px，方便先在手機上確認相容性。敏感模式隱藏下載連結。
 
 | 影像模型 | 主要用途 | 獨立 ZIP | 權重授權 |
 | --- | --- | ---: | --- |
-| MODNet INT8 | 人像去背 | [21.0 MiB](https://github.com/forself/Model4Agent/releases/download/v1.3.0/Model4Agent-modnet-1.3.0.zip) | Apache-2.0 |
+| MODNet INT8 | 輕量人像去背 | [21.0 MiB](https://github.com/forself/Model4Agent/releases/download/v1.3.0/Model4Agent-modnet-1.3.0.zip) | Apache-2.0 |
+| PP-MattingV2 | 人像去背，優先考量速度 | [48.8 MiB](https://github.com/forself/Model4Agent/releases/download/v1.4.0/Model4Agent-ppmatting-v2-1.4.0.zip) | Apache-2.0 |
+| PP-Matting | 人像去背，優先考量邊緣細節 | [108.5 MiB](https://github.com/forself/Model4Agent/releases/download/v1.4.0/Model4Agent-ppmatting-1.4.0.zip) | Apache-2.0 |
 | U²-NetP | 一般物件去背 | [19.0 MiB](https://github.com/forself/Model4Agent/releases/download/v1.3.0/Model4Agent-u2netp-1.3.0.zip) | Apache-2.0 |
-| waifu2x CUnet | 2×、4× 放大，三級降噪與壓縮瑕疵修復 | [34.4 MiB](https://github.com/forself/Model4Agent/releases/download/v1.3.0/Model4Agent-waifu2x-1.3.0.zip) | MIT |
+| waifu2x CUnet | 插畫 2×、兩次 2× 放大與三級降噪 | [34.4 MiB](https://github.com/forself/Model4Agent/releases/download/v1.3.0/Model4Agent-waifu2x-1.3.0.zip) | MIT |
+| Swin-UNet Photo | 照片原生 2×、4× 放大與三級降噪 | [104.8 MiB](https://github.com/forself/Model4Agent/releases/download/v1.4.0/Model4Agent-swin-photo-1.4.0.zip) | MIT |
 
 [Image4Agent](https://bricks4agent.japaneast.cloudapp.azure.com/Image4Agent/) 的「去背換底」及「放大與降噪」可載入相同 ZIP。每個分頁獨立選檔，影像全程在本機處理。切換檔案或取消運算會卸載先前的影像模型。選錯檔案時請重新選檔，不要自行修改或重新壓縮 ZIP。
 
-每包包含單執行緒 WebAssembly SIMD 推論引擎、授權原文與[中英文通知](vision/NOTICES.md)。請留意記憶體需求和處理時間，4 倍為連續兩次 2 倍推論。此版本偏重插畫，生成細節可能不符合原圖。權重使用條件不延伸至訓練資料或使用者的圖片。
+每包包含單執行緒 WebAssembly SIMD 推論引擎、授權原文與[中英文通知](vision/NOTICES.md)。舊版 1.3.0 的三個原始 ZIP 可直接沿用。waifu2x CUnet 適合插畫，4 倍放大由兩次 2 倍推論完成。Swin-UNet Photo 使用獨立照片權重及原生 4 倍模型。下載量與記憶體需求不同，手機請先試較輕量的包。去背可能漏掉配件，放大或降噪可能改變文字和紋理，請核對結果。權重使用條件不延伸至訓練資料或使用者的圖片。
 
 ### Image models for offline use
 
-Download only the ZIP you need and keep it intact. In the image section of Model4Agent or Image4Agent, select the local ZIP to validate its SHA-256 and start a browser worker. Each tab opens its own file. No model or photo is uploaded or stored. The controller supports portrait and object segmentation, tiled enlargement and denoising. For details see the [API and rebuild instructions](vision/README.md) and [license notices](vision/NOTICES.md).
+Choose a task and model. The original three v1.3.0 ZIPs still work. PP-MattingV2 prioritizes speed, PP-Matting targets finer portrait edges, and Swin-UNet Photo offers native 2× and 4× enlargement plus three denoising levels. Download only the ZIP you need and keep it intact. In the image section of Model4Agent or Image4Agent, select the local ZIP to validate its SHA-256 and start a browser worker. Each tab opens its own file. No model or photo is uploaded or stored. The controller supports portrait and object segmentation, tiled enlargement and denoising. For details see the [API and rebuild instructions](vision/README.md) and [license notices](vision/NOTICES.md).
 
 ## 1.2.1 啟動與載入
 

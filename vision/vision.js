@@ -85,6 +85,94 @@
         35627120
       ]
     }
+  },
+  {
+    "id": "ppmatting-v2",
+    "kind": "portrait",
+    "name": "PP-MattingV2",
+    "license": "Apache-2.0",
+    "archive": "Model4Agent-ppmatting-v2-1.4.0.zip",
+    "url": "https://github.com/forself/Model4Agent/releases/download/v1.4.0/Model4Agent-ppmatting-v2-1.4.0.zip",
+    "bytes": 51203079,
+    "sha256": "a883c6dd2d86f1ede74caf3e4fcfa2a8fda0b32c520098a917a40f5325d59d33",
+    "regions": {
+      "worker.js": [
+        39,
+        79379
+      ],
+      "runtime.wasm": [
+        79421,
+        14928273
+      ],
+      "ppmatting_v2.onnx": [
+        14928320,
+        50744788
+      ]
+    }
+  },
+  {
+    "id": "ppmatting",
+    "kind": "portrait",
+    "name": "PP-Matting",
+    "license": "Apache-2.0",
+    "archive": "Model4Agent-ppmatting-1.4.0.zip",
+    "url": "https://github.com/forself/Model4Agent/releases/download/v1.4.0/Model4Agent-ppmatting-1.4.0.zip",
+    "bytes": 113722006,
+    "sha256": "b60dc5c45bbff93c6f1aff56efeefe52a0adcff50ff5f85fe6d638b77e579de7",
+    "regions": {
+      "worker.js": [
+        39,
+        79379
+      ],
+      "runtime.wasm": [
+        79421,
+        14928273
+      ],
+      "ppmatting_v1.onnx": [
+        14928320,
+        113263720
+      ]
+    }
+  },
+  {
+    "id": "swin-photo",
+    "kind": "enhance",
+    "name": "Swin-UNet Photo",
+    "license": "MIT",
+    "archive": "Model4Agent-swin-photo-1.4.0.zip",
+    "url": "https://github.com/forself/Model4Agent/releases/download/v1.4.0/Model4Agent-swin-photo-1.4.0.zip",
+    "bytes": 109917630,
+    "sha256": "842ae4d34b52f635e8e9493b27e25cae7e98c806418120f72f28adde4f46ea27",
+    "regions": {
+      "worker.js": [
+        39,
+        79379
+      ],
+      "runtime.wasm": [
+        79421,
+        14928273
+      ],
+      "photo-scale2x.onnx": [
+        14928321,
+        33834256
+      ],
+      "photo-scale4x.onnx": [
+        33834304,
+        52739828
+      ],
+      "photo-noise1.onnx": [
+        52739875,
+        71645810
+      ],
+      "photo-noise2.onnx": [
+        71645857,
+        90551792
+      ],
+      "photo-noise3.onnx": [
+        90551839,
+        109457774
+      ]
+    }
   }
 ]/* END PACKS */;
   const catalog = Object.freeze(pins.map(({regions, ...entry}) => Object.freeze(entry)));

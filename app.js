@@ -148,15 +148,15 @@
   }
   ui.Locale.setLang('zh-TW');
   const clearImage=()=>{const c=$('visionPreview');c.hidden=true;c.width=c.height=1;};
-  let imageRequest=0;
+  let imageRequest=0,trialPicture;
   const vision=globalThis.Model4AgentVisionPanel.mount($('visionHost'),{ui,privateSession,onChange(){
     ++imageRequest;clearImage();
   },onState(s){
-    if(!s.active)clearImage();
-    const pick=$('trialPicture');if(pick)pick.disabled=s.busy||s.active!==s.selected;
+    if(s.active!==s.selected)clearImage();
+    trialPicture?.setDisabled(s.busy||s.active!==s.selected);
   }});
   const sample=mount('visionTrial','FileInput',{accept:'image/jpeg,image/png,image/webp',multiple:false,async onChange(files){
-    const file=files[0];sample.clear();if(!file||!vision.active||vision.busy)return;
+    const file=files[0];sample.clear();if(!file||vision.active!==vision.selected||vision.busy)return;
     const canvas=$('visionPreview'),status=$('vpStatus');
     canvas.hidden=true;
     const request=++imageRequest;
@@ -175,11 +175,17 @@
       canvas.width=image.width;canvas.height=image.height;
       g.putImageData(image,0,0);canvas.hidden=false;
       status.textContent+=' · '+image.width+' × '+image.height+' px';
-    }catch(e){if(e.name!=='AbortError')status.textContent=e.message}
+    }catch(e){
+      if(request===imageRequest&&e.name!=='AbortError'){
+        clearImage();
+        if(status.dataset.error!=='true')status.textContent='試跑失敗，請選擇 64 MiB 內可讀取的 JPG、PNG 或 WebP 圖片。';
+        status.dataset.error='true';
+      }
+    }
     finally{source?.close();}
   }});
   sample.element.hidden=true;
-  const trialPicture=mount('visionTrial','BasicButton',{type:'custom',styleMode:'stylesheet',variant:'secondary',
+  trialPicture=mount('visionTrial','BasicButton',{type:'custom',styleMode:'stylesheet',variant:'secondary',
     customLabel:'選圖試跑',showIcon:false,onClick:()=>sample.element.click()});
   trialPicture.element.id='trialPicture';trialPicture.setDisabled(true);
   $('visionTrial').append('載入後以最長邊 256 px 的縮圖試算去背或 2 倍放大。');

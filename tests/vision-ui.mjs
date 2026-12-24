@@ -16,7 +16,8 @@ if (!site.pathname.endsWith('/') && !site.pathname.endsWith('.html')) site.pathn
 const local = site.protocol === 'file:';
 const widths = arg('--width') ? [Number(arg('--width'))] : [1366, 768, 390];
 const packs = Model4AgentVision.catalog;
-const packPath = m => resolve('dist/vision', m.archive);
+assert.deepEqual(packs.map(p=>p.id).sort(),['modnet','ppmatting','ppmatting-v2','swin-photo','u2netp','waifu2x']);
+const packPath = m => resolve(arg('--packs-dir','dist/vision'), m.archive);
 for (const pack of packs) {
   const bytes = await readFile(packPath(pack));
   assert.equal(bytes.length, pack.bytes, pack.archive);
@@ -73,7 +74,10 @@ async function run(browser, width) {
     assert.equal(await $('#images :is(button,a,input,progress):not([data-bricks-mounted])').count(),0);
     assert.ok(await $('#trialPicture').isDisabled());
     assert.ok(await $('#visionPreview').isHidden());
-    assert.equal(await $('#visionHost a').count(),privateMode ? 0 : 3);
+    assert.equal(await $('#visionHost a').count(),privateMode ? 0 : packs.length);
+    assert.equal(await $('#vpModel').getAttribute('data-bricks-mounted'),'Dropdown');
+    assert.equal(await $('.vp').getAttribute('data-selected-id'),'modnet');
+    assert.equal(await $('.vp-options button').count(),3);
     await page.evaluate(()=>{
       const bar = document.querySelector('#vpProgress');
       window.observedVisionProgress = [];
@@ -82,21 +86,37 @@ async function run(browser, width) {
       }).observe(bar, {attributes:true});
     });
   }
-  async function load(pack,privateMode=false) {
-    const start = Date.now();
+  async function choose(pack,privateMode=false) {
     await click('#vp-'+pack.kind);
     assert.equal(await $('.vp').getAttribute('data-selected'),pack.kind);
     assert.equal(await $('#vp-'+pack.kind).getAttribute('aria-pressed'),'true');
+    const choices=packs.filter(p=>p.kind===pack.kind);
+    assert.equal(await $('#vpModel').isVisible(),choices.length>1);
+    if(choices.length>1){
+      await click('#vpModel .dropdown__selector');
+      assert.deepEqual(await $('#vpModel [role=option]').evaluateAll(a=>a.map(e=>e.dataset.value)),choices.map(p=>p.id));
+      await click('#vpModel [data-value="'+pack.id+'"]');
+      assert.ok((await $('#vpModel .dropdown__selector').textContent()).includes(pack.name));
+    }
+    assert.equal(await $('.vp').getAttribute('data-selected-id'),pack.id);
+    assert.match(await $('#vpHint').textContent(),/[\u4e00-\u9fff]/);
+    assert.ok((await $('.vp-size').textContent()).includes((pack.bytes/1048576).toFixed(1)+' MiB'));
+    assert.ok((await $('.vp-size').textContent()).includes(pack.license));
     assert.equal(await $('.vp-details code').textContent(),pack.sha256);
     assert.ok((await $('.vp-details p').textContent()).includes(pack.license));
     if (!privateMode) {
       assert.equal(await $('#visionHost a:visible').count(),1);
-      assert.equal(await $('#vp-download-'+pack.kind).getAttribute('href'),pack.url);
+      assert.equal(await $('#vp-download-'+pack.id).getAttribute('href'),pack.url);
     }
+  }
+  async function load(pack,privateMode=false) {
+    await choose(pack,privateMode);
+    const start = Date.now();
     await selectFile('#vpLoad','#vpFile',packPath(pack));
     await wait(()=>document.querySelector('.vp').dataset.active || document.querySelector('#vpStatus').dataset.error==='true');
     await idle();
     assert.equal(await $('.vp').getAttribute('data-active'),pack.kind);
+    assert.equal(await $('.vp').getAttribute('data-active-id'),pack.id);
     assert.equal(await page.evaluate(()=>Model4AgentVision.current?.id),pack.id);
     assert.ok(await $('#trialPicture').isEnabled());
     assert.match(await status(), /已載入/);
@@ -107,6 +127,7 @@ async function run(browser, width) {
     await idle();
     assert.equal(await page.evaluate(()=>Model4AgentVision.current),null);
     assert.equal(await $('.vp').getAttribute('data-active'),'');
+    assert.equal(await $('.vp').getAttribute('data-active-id'),'');
     assert.ok(await $('#trialPicture').isDisabled());
     assert.ok(await $('#vpUnload').isHidden());
     assert.ok(await $('#visionPreview').isHidden(), 'Unload must hide the previous result');
@@ -132,11 +153,11 @@ async function run(browser, width) {
     assert.deepEqual([result.width,result.height],enhance ? [384,512] : [192,256]);
     assert.ok(result.rgb>0);
     if (enhance) assert.equal(result.min,255);
-    else assert.ok(result.min<80 && result.max>180, 'Mask lacks contrast');
+    else assert.ok(result.min<80 && result.max>180, pack.id+' mask lacks contrast '+result.min+'–'+result.max);
     assert.ok(result.progress.some(n=>n>0 && n<100),'No intermediate progress');
     assert.ok((await status()).includes(result.width+' × '+result.height));
     report.runs.push({id:pack.id,privateMode,initMs,runMs,...result});
-    await shot((privateMode?'sensitive-':'')+pack.kind);
+    await shot((privateMode?'sensitive-':'')+pack.id);
   }
   try {
     await page.goto(site.href);
@@ -166,6 +187,21 @@ async function run(browser, width) {
     for (const pack of packs) {
       const initMs = await load(pack);
       await trial(pack,initMs);
+      const alternate=packs.find(m=>m.kind===pack.kind&&m.id!==pack.id);
+      if(alternate){
+        await choose(alternate);
+        assert.ok(await $('#trialPicture').isDisabled());
+        assert.ok(await $('#visionPreview').isHidden());
+        assert.equal(await $('.vp').getAttribute('data-active-id'),pack.id);
+        assert.equal(await page.evaluate(()=>Model4AgentVision.current?.id),pack.id);
+        await click('#vp-object');
+        await click('#vp-'+pack.kind);
+        assert.equal(await $('.vp').getAttribute('data-selected-id'),alternate.id);
+        await choose(pack);
+        assert.ok(await $('#trialPicture').isEnabled());
+        assert.ok(await $('#visionPreview').isHidden());
+        report.checks.push(pack.id+' switched safely within the same category');
+      }
       if (pack.kind==='enhance') {
         await selectFile('#trialPicture','#visionTrial input[type=file]',picture);
         await $('#vpStop').waitFor({state:'visible'});

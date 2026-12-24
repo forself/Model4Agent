@@ -12,7 +12,7 @@ const sha=p=>createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 execFileSync(process.execPath,['scripts/build-ui.mjs','--check'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/build-startup.mjs','--check'],{stdio:'inherit'});
 for(const file of ['tests/engines.mjs','tests/retrieval.mjs'])execFileSync(process.execPath,[file],{stdio:'inherit'});
-for(const file of ['connection.js','bridge.js','providers.js','relay.mjs','panel.js','catalog.js','app.js','manager.js'])execFileSync(process.execPath,['--check',file]);
+for(const file of ['vision-panel.js','vision/vision.js','vision/photo-worker.mjs','connection.js','bridge.js','providers.js','relay.mjs','panel.js','catalog.js','app.js','manager.js'])execFileSync(process.execPath,['--check',file]);
 const html=read('index.html'),app=read('vision-panel.js')+read('app.js')+read('panel.js')+read('connection.js')+read('providers.js'),loader=read('manager.js');
 assert.doesNotMatch(html,/<(?:button|input|select|textarea|style|svg)\b|\s(?:style|on\w+)=|<(?:script|link)[^>]+https:/i);
 assert.doesNotMatch(app,/innerHTML|createElement\(['"](?:button|textarea|select|input)['"]\)/);
@@ -29,7 +29,7 @@ assert.match(read('relay.mjs'),/127\.0\.0\.1/);
 assert.match(read('connection.js'),/e\.isTrusted/);
 assert.match(read('CONNECT.md'),/敏感模式/);
 assert.match(read('CONNECT.md'),/## English/);
-assert.doesNotMatch(read('app.css')+read('panel.css')+read('connection.css'),/#[0-9a-f]{3,8}\b|url\s*\(|@import(?!\s+['"]\.)/i);
+assert.doesNotMatch(read('vision-panel.css')+read('app.css')+read('panel.css')+read('connection.css'),/#[0-9a-f]{3,8}\b|url\s*\(|@import(?!\s+['"]\.)/i);
 for(const file of ['THIRD_PARTY_NOTICES.md','model-notices/README.md']){
   assert.match(read(file),/繁體中文/); assert.match(read(file),/English/);
   for(const [,link]of read(file).matchAll(/\]\(([^)]+)\)/g))
@@ -46,14 +46,37 @@ assert.equal(sha('LICENSE'),sha(notices+'Model4Agent-MIT.txt'));
 assert.equal(sha('licenses/Pdf4Agent-MIT.txt'),sha(notices+'Pdf4Agent-MIT.txt'));
 const config=json('scripts/models.json'),pins=globalThis.Model4AgentCatalog;
 const vision=globalThis.Model4AgentVision.catalog;
-assert.deepEqual(vision.map(m=>m.kind),['portrait','object','enhance']);
+const legacy=json('vision/legacy.json');
+const kinds={modnet:'portrait',u2netp:'object',waifu2x:'enhance','ppmatting-v2':'portrait',ppmatting:'portrait','swin-photo':'enhance'};
+assert.deepEqual(vision.map(m=>m.id).sort(),Object.keys(kinds).sort());
+const readme=read('README.md');
+assert(html.includes('Model4Agent '+json('package.json').version));
+assert.equal(json('package-lock.json').packages[''].version,json('package.json').version);
 for(const m of vision){
+  const previous=legacy[m.id];
+  assert.equal(m.kind,kinds[m.id]);
   assert.match(m.sha256,/^[a-f0-9]{64}$/);
-  assert.equal(m.url,'https://github.com/forself/Model4Agent/releases/download/v1.3.0/'+m.archive);
+  if(previous)assert.equal(m.sha256,previous,'Preserve existing ZIP '+m.id);
+  const version=previous?'1.3.0':'1.4.0';
+  assert.equal(m.archive,'Model4Agent-'+m.id+'-'+version+'.zip');
+  assert.equal(m.url,'https://github.com/forself/Model4Agent/releases/download/v'+version+'/'+m.archive);
+  assert(readme.includes(']('+m.url+')'),m.archive+' missing in README');
   const path='dist/vision/'+m.archive;
-  if(fs.existsSync(path)){assert.equal(sha(path),m.sha256);assert.equal(fs.statSync(path).size,m.bytes);}
+  if(fs.existsSync(path)){
+    assert.equal(sha(path),m.sha256);
+    assert.equal(fs.statSync(path).size,m.bytes);
+    assert.equal(read(path+'.sha256').trim(),m.sha256+'  '+m.archive);
+  }
 }
-for(const phrase of ['繁體中文','English','MODNet','U²-NetP','waifu2x','DUTS'])assert(read('vision/NOTICES.md').includes(phrase));
+const bilingual=read('vision/NOTICES.md').split('## English');
+assert.equal(bilingual.length,2);
+assert(bilingual[0].includes('繁體中文'));
+for(const section of bilingual){
+  for(const phrase of ['MODNet','U²-NetP','waifu2x','DUTS','PP-MattingV2','PP-Matting','Swin-UNet Photo','Apache-2.0','MIT'])assert(section.includes(phrase),phrase);
+}
+for(const name of ['ppmatting-Apache-2.0.txt','PaddleSeg-Apache-2.0.txt']){
+  assert.match(read('vision/licenses/'+name),/Version 2.0, January 2004/);
+}
 for(const name of ['Bricks4Agent-MIT.txt','Apache-2.0.txt'])assert(json('vendor/sources.json').files['licenses/'+name]);
 assert.deepEqual(config.map(m=>m.id),pins.map(m=>m.id));
 assert.deepEqual(new Set(pins.map(m=>m.kind)),new Set(['llm','embedding','reranker']));

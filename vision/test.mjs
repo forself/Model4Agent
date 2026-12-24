@@ -23,6 +23,7 @@ try {
   page.on('console', m => { if (m.type() === 'error') console.error(m.text()); });
   await page.goto(pathToFileURL(resolve(root+'test.html')).href);
   for (const entry of Model4AgentVision.catalog) {
+    if(process.argv[3] && entry.id!==process.argv[3])continue;
     await page.locator('input').setInputFiles(resolve('dist/vision/',entry.archive));
     const result = await page.evaluate(async expected => {
       const v = globalThis.Model4AgentVision;
@@ -34,7 +35,9 @@ try {
         log.push({p, stage});
       }
       const t = performance.now();
-      const bad = new Blob([file.slice(0,-1), new Uint8Array([1])]);
+      const tail = new Uint8Array(await file.slice(-1).arrayBuffer());
+      tail[0] ^= 1;
+      const bad = new Blob([file.slice(0,-1), tail]);
       await v.load(bad).then(() => {throw Error('Modified ZIP accepted');},
         e => assert(e.message.includes('SHA-256'), 'Modified ZIP did not reach verification'));
       const loaded = await v.load(file, {onProgress});
@@ -95,6 +98,11 @@ try {
         await check(197,33,'upscale',2);
         await check(37,29,'upscale',4);
         await check(1,1,'upscale',2);
+        if(loaded.id==='swin-photo'){
+          await check(1,17,'denoise');
+          await check(51,1,'upscale',4);
+          await check(201,19,'upscale',4);
+        }
         const controller = new AbortController();
         await v.run(fixture(501,400),{task:'upscale',scale:2,signal:controller.signal,
           onProgress:p=>{if(p>=5) controller.abort();}
@@ -109,8 +117,9 @@ try {
   await page.evaluate(()=>Model4AgentVision.unload());
   assert.deepEqual(report.requests, []);
   assert.deepEqual(report.errors, []);
+  assert.equal(report.packs.length,process.argv[3]?1:Model4AgentVision.catalog.length);
   report.pass = true;
 } finally {
-  fs.writeFileSync(root+'test-'+channel+'.json', JSON.stringify(report,null,2)+'\n');
+  fs.writeFileSync(root+'test-'+channel+(process.argv[3]?'-'+process.argv[3]:'')+'.json', JSON.stringify(report,null,2)+'\n');
   await browser.close();
 }

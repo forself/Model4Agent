@@ -1,6 +1,6 @@
 {
   "name": "model4agent",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "modelPackVersion": "1.0.0",
   "type": "module",
@@ -11,7 +11,9 @@
     "vendor:ui": "node scripts/build-ui.mjs",
     "build:packs": "node scripts/build-packs.mjs",
     "verify": "node scripts/verify.mjs",
-    "build": "node scripts/package.mjs",
+    "build:startup": "node scripts/build-startup.mjs",
+    "test:startup": "node tests/startup.mjs",
+    "build": "npm run build:startup && node scripts/package.mjs",
     "test": "npm run verify && node tests/browser.mjs",
     "test:providers": "node tests/relay.mjs && node tests/providers.mjs",
     "relay": "node relay.mjs",

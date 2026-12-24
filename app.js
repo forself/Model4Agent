@@ -16,7 +16,8 @@
   if(!globalThis.WebAssembly||!globalThis.Worker||!globalThis.crypto?.subtle) {
     report.textContent='此瀏覽器缺少本機推論功能，請改用新版 Chrome 或 Edge。';
   }
-  if(Array.from(document.scripts).some(node=>!['vendor/bricks.js','catalog.js','manager.js','panel.js','providers.js','connection.js','app.js'].includes(node.getAttribute('src')))){
+  const expected=['vendor/bricks.js','startup.js'];
+  if(document.scripts.length!==expected.length||Array.from(document.scripts).some((node,i)=>node.getAttribute('src')!==expected[i])){
     $('warning').hidden=false;
   }
   const components=[];

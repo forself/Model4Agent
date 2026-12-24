@@ -64,4 +64,9 @@ footer {border-top:1px solid var(--cl-border-light);font-size:var(--cl-font-size
 @media(min-width:841px){.m4a-list .m4a-group+.m4a-group{margin-top:calc(2 * var(--cl-space-xl));}}
 
 #optional>summary {cursor:pointer;line-height:1.5;min-height:44px; color:var(--cl-teal-800); padding-block:var(--cl-space-xl);}
-#privacy {font-size:var(--cl-font-size-lg);color:var(--cl-teal-800);}
+#privacy {display:flex;align-items:center;min-block-size:var(--cl-button-min-height,44px);font-size:var(--cl-font-size-lg);color:var(--cl-teal-800);}
+/* Reserve room above the trial form and guide until the Bricks panel mounts.
+   The guide remains accessible without scripts, and loaded panels size to content. */
+@media (scripting:enabled) {
+  #connection:empty {min-block-size:100svh;}
+}

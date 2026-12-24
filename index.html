@@ -8,18 +8,9 @@
   <meta name="description" content="挑選文件問答、語意向量和段落重排模型。完整離線包在本機瀏覽器內執行。">
   <title>模型管理中心 · Model4Agent</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="vendor/theme.css">
-  <link rel="stylesheet" href="vendor/buttons.css">
-  <link rel="stylesheet" href="panel.css">
-  <link rel="stylesheet" href="connection.css">
-  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="startup.css">
   <script defer src="vendor/bricks.js"></script>
-  <script defer src="catalog.js"></script>
-  <script defer src="manager.js"></script>
-  <script defer src="panel.js"></script>
-  <script defer src="providers.js"></script>
-  <script defer src="connection.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="startup.js"></script>
 </head>
 <body spellcheck="false" translate="no">
   <a href="#main" class="skip">跳到模型清單</a>
@@ -35,12 +26,12 @@
   </header>
   <main id="main" class="wrap" tabindex="-1">
     <div class="bar"><h1>模型管理中心</h1><div id="privacy"></div></div>
-    <p id="scope">請解壓完整主程式後開啟 index.html。</p>
+    <p id="scope" role="status">正在載入模型清單。若無法啟動，請先完整解壓主程式再開啟 index.html。</p>
     <p id="warning" role="alert" hidden>發現額外指令碼，請先確認瀏覽器環境或改用解壓後的離線版，再輸入私人資料。</p>
     <noscript>請開啟 JavaScript 以使用本機推論。</noscript>
     <div id="connection"></div>
     <details id="optional" open>
-      <summary>選配本機檢索模型</summary>
+      <summary hidden>選配本機檢索模型</summary>
       <div id="manager"></div>
     </details>
     <section id="trial" aria-labelledby="tryTitle">
@@ -72,7 +63,7 @@
   </main>
   <footer>
     <div class="wrap bar">
-      <span>Model4Agent 1.2.0</span>
+      <span>Model4Agent 1.2.1</span>
       <nav id="external" aria-label="專案資源" hidden>
         <a href="https://github.com/forself/Model4Agent/releases/latest/download/Model4Agent.zip" rel="noreferrer">下載主程式</a>
         <a href="https://github.com/forself/Model4Agent" rel="noreferrer">GitHub</a>

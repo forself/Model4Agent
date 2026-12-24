@@ -9,6 +9,7 @@ const read=p=>fs.readFileSync(p,'utf8');
 const json=p=>JSON.parse(read(p));
 const sha=p=>createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 execFileSync(process.execPath,['scripts/build-ui.mjs','--check'],{stdio:'inherit'});
+execFileSync(process.execPath,['scripts/build-startup.mjs','--check'],{stdio:'inherit'});
 for(const file of ['tests/engines.mjs','tests/retrieval.mjs'])execFileSync(process.execPath,[file],{stdio:'inherit'});
 for(const file of ['connection.js','bridge.js','providers.js','relay.mjs','panel.js','catalog.js','app.js','manager.js'])execFileSync(process.execPath,['--check',file]);
 const html=read('index.html'),app=read('app.js')+read('panel.js')+read('connection.js')+read('providers.js'),loader=read('manager.js');
@@ -16,6 +17,7 @@ assert.doesNotMatch(html,/<(?:button|input|select|textarea|style|svg)\b|\s(?:sty
 assert.doesNotMatch(app,/innerHTML|createElement\(['"](?:button|textarea|select|input)['"]\)/);
 assert.doesNotMatch(loader+app,/fetch\(|XMLHttpRequest|sendBeacon|localStorage|indexedDB|eval\(/);
 assert.match(html,/connect-src blob:; frame-src 'self';/);
+assert.deepEqual([...html.matchAll(/<(?:script|link).*?(?:src|href)="(?!data:)([^"]+)"/g)].map(m=>m[1]),['startup.css','vendor/bricks.js','startup.js']);
 const bridge=read('bridge.html');
 assert.equal(bridge.match(/connect-src [^;]+;/)?.[0],
   'connect-src http://127.0.0.1:17431 http://127.0.0.1:11434 http://127.0.0.1:1234;');

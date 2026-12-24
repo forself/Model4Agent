@@ -4,6 +4,12 @@
 
 在瀏覽器本機選用文件問答、語意向量和重排模型。主程式是純靜態網頁，解壓後直接開啟 index.html。推論在本機執行，無須伺服器、Node.js、帳號或 API 金鑰。使用者輸入與模型不寫入瀏覽器資料庫。
 
+## 1.2.1 啟動與載入
+
+主頁開啟時只讀取一份樣式表、Bricks4Agent 元件和主程式。先為連線面板和模型清單預留空間，避免試跑表單及說明在載入時突然移動。僅在使用者選擇檔案後才載入模型。共用 API 沿用 1.2.0，既有模型包可繼續使用。
+
+開發時修改程式或樣式後，以 `npm run build:startup` 重建 startup.css 與 startup.js。`npm run build` 也會重建、驗證來源及封裝。執行 `npm run test:startup` 可在 Chrome 與 Edge 的電腦、平板及手機模擬尺寸驗證本機 HTTP 及斷網檔案。使用 `-- --root 解壓資料夾` 改測已解壓的 ZIP。每組預設跑三次冷啟動，再將最後一份程式延遲 350 毫秒，記錄首次繪製、最大內容繪製、控制項完成及位移分數。
+
 ## 1.2.0 共用文件 AI
 
 Knowledge4Agent 1.4.0 與 Pdf4Agent 1.31.0 使用同一份檢索、分類、相似度、排序及有來源的問答程式。Pdf4Agent 也匯入[印刷與手寫 OCR、繁中校正、翻譯、文件四角、書頁攤平及手部評分](engines/README.md)。使用者仍在原本的應用程式開啟文件。模型中心提供共用程式和模型選擇，沒有額外的文件上傳步驟。選配文件包的原始下載位置、大小和雜湊值見[登錄檔](engines/registry.json)。
@@ -27,7 +33,7 @@ index.search、classify、related 和 retrieve 可獨立使用。外部問答需
 
 預設「瀏覽器離線」。也可以選用本機 Ollama 或 LM Studio，以及透過選用中繼使用 OpenAI、Anthropic、Google Gemini 和 DeepSeek。混合模式可先用本機向量與重排模型篩選原文。外傳前需要逐次確認完整請求，敏感模式禁止查詢服務與送出內容。服務選單可手動修改模型代號。未進行確認就取消、關閉或切換至敏感模式，不會送出問題。
 
-**[設定本機服務、配對與商用 API](CONNECT.md)**。如需使用中繼，另外安裝 Node.js 22 或更新版，在解壓資料夾執行 `node relay.mjs`，將本次配對碼填入可信頁面即可。商用金鑰僅在中繼端設定。瀏覽器離線功能仍可直接執行。主程式 1.2.0 沿用 [1.0.0 模型發行檔](https://github.com/forself/Model4Agent/releases/tag/v1.0.0)，無須重新下載模型。
+**[設定本機服務、配對與商用 API](CONNECT.md)**。如需使用中繼，另外安裝 Node.js 22 或更新版，在解壓資料夾執行 `node relay.mjs`，將本次配對碼填入可信頁面即可。商用金鑰僅在中繼端設定。瀏覽器離線功能仍可直接執行。主程式 1.2.1 沿用 [1.0.0 模型發行檔](https://github.com/forself/Model4Agent/releases/tag/v1.0.0)，無須重新下載模型。
 
 ## 離線使用
 

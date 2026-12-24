@@ -14,8 +14,7 @@ const check={pass:false,channel,width,site:site.href,tests:[],inference:[],error
 const browser=await chromium.launch({channel});
 const ctx=await browser.newContext({offline:local,serviceWorkers:'block',viewport:{width,height:900},hasTouch:width<=768,isMobile:width<=768});
 const p=await ctx.newPage();
-const allowed=new Set(['','index.html','app.js','manager.js','catalog.js','panel.js','app.css','panel.css',
-  'connection.css','connection.js','providers.js','vendor/buttons.css','vendor/bricks.js','vendor/palette.css','vendor/theme.css'].map(x=>new URL(x,site).href));
+const allowed=new Set(['','index.html','startup.css','vendor/bricks.js','startup.js'].map(x=>new URL(x,site).href));
 let started=false;
 await ctx.route(/^https?:/i,route=>{
   const r=route.request();

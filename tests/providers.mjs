@@ -15,9 +15,7 @@ const ctx=await browser.newContext({viewport:{width,height:860},offline:local,is
 const p=await ctx.newPage();
 p.setDefaultTimeout(12000);
 const key='a'.repeat(32);
-const requests=[], assets=new Set(['','index.html','catalog.js','manager.js','app.js','app.css','panel.js','panel.css',
-  'connection.js','providers.js','connection.css','bridge.html','bridge.js','vendor/buttons.css','vendor/theme.css',
-  'vendor/palette.css','vendor/bricks.js'].map(s=>new URL(s,site).href));
+const requests=[], assets=new Set(['','index.html','startup.css','vendor/bricks.js','startup.js','bridge.html','bridge.js'].map(s=>new URL(s,site).href));
 let expected=null,loading=true,frames=0;
 const bridge=new URL('bridge.html',site).href;
 p.on('request',r=>{if(r.url()===bridge)frames++;});

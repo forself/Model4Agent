@@ -10,7 +10,7 @@ async function scenario(kind,backend,fault=''){
   const llm=kind==='llm',text='mock archive '+kind,file=new Blob([text]);
   const pin={id:'test',kind,bytes:file.size,worker:[0,4],wasm:[4,6],weights:[6,file.size],
     chunks:[sha(text)],blockSize:256,workerSHA:sha('mock'),wasmSHA:sha(' a')};
-  const launched=[],tokens=[],loaded=[],statuses=[];
+  const launched=[],tokens=[],loaded=[],statuses=[],pins=[];
   let job=0;
   class Worker{
     constructor(url,{name}){
@@ -23,6 +23,8 @@ async function scenario(kind,backend,fault=''){
         const send=data=>this.onmessage({data});
         if(data.type==='load'){
           if(this.gpu&&fault==='init')return this.onerror();
+          if(this.gpu&&['gpu-device','gpu-session','gpu-validation','gpu-lost','unknown'].includes(fault))
+            return send({type:'error',reason:fault});
           return send({type:'ready'});
         }
         job++;
@@ -40,12 +42,18 @@ async function scenario(kind,backend,fault=''){
       });
     }
   }
-  const document={baseURI:'https://example.invalid/',currentScript:{src:'https://example.invalid/pkg/manager.js'},
+  const base=fault==='offline'?'file:///test/':'https://example.invalid/';
+  const document={baseURI:base,currentScript:{src:base+'pkg/manager.js'},
     createElement:()=>({remove(){}}),head:{append(node){
-      assert.match(node.integrity,/^sha256-/);
+      if(fault==='offline')assert.equal(node.integrity,undefined);
+      else assert.match(node.integrity,/^sha256-/);
+      pins.push(node.integrity);
       const path=new URL(node.src).pathname;
       loaded.push(path);
-      if(fault==='missing')return node.onerror();
+      if(fault==='resource-cancel'){
+        node.onerror();queueMicrotask(()=>api.unload(kind));return;
+      }
+      if(fault==='offline'||fault==='missing'||(fault==='transient'&&loaded.length===1))return node.onerror();
       const script=readFileSync(new URL('../'+path.split('/').at(-1),import.meta.url),'utf8');
       vm.runInNewContext(script,{document:{currentScript:node}});
       if(fault==='corrupt')node.m4aParts[0]=node.m4aParts[0].slice(30);
@@ -61,6 +69,10 @@ async function scenario(kind,backend,fault=''){
   api.subscribe(e=>statuses.push(e.state));
   await assert.rejects(api.load(new Blob([text.replace('mock','fail')]),{backend}),/ZIP/);
   assert.equal(launched.length,0);
+  if(fault==='resource-cancel'){
+    await assert.rejects(api.load(file,{backend}),{name:'AbortError'});
+    await new Promise(r=>setTimeout(r,400));assert.equal(loaded.length,1);assert.deepEqual(launched,[]);return;
+  }
   await api.load(file,{backend});
   const texts=['original'];
   const response=llm?api.generate({prompt:'question'},{onToken:v=>tokens.push(v)}):
@@ -72,15 +84,25 @@ async function scenario(kind,backend,fault=''){
   }
   const result=await response;
   if(llm)assert.equal(result,'correct');else assert.equal(result.flat()[0],1);
-  const useGPU=backend!=='cpu'&&(llm||backend==='gpu')&&!['off','no-f16','software','missing','corrupt'].includes(fault);
-  const retry=useGPU&&['run','init','invalid'].includes(fault);
+  const useGPU=backend!=='cpu'&&(llm||backend==='gpu')&&!['off','no-f16','software','missing','corrupt','offline'].includes(fault);
+  const retry=useGPU&&['run','init','invalid','gpu-device','gpu-session','gpu-validation','gpu-lost','unknown'].includes(fault);
   assert.deepEqual(launched,useGPU?(retry?['gpu','cpu']:['gpu']):['cpu']);
   assert.equal(api.backend(kind).backend,launched.at(-1)==='gpu'?'webgpu':'cpu');
-  if(useGPU||['missing','corrupt'].includes(fault))assert.equal(loaded.length,1);
-  else assert.equal(loaded.length,0);
+  const state=api.backend(kind);
+  if(['missing','transient'].includes(fault)){
+    assert.equal(loaded.length,2);
+    assert.equal(loaded[0],loaded[1]);assert.equal(pins[0],pins[1]);
+    assert.equal(state.resourceRetried,true);
+  }else{
+    assert.equal(state.resourceRetried,undefined);
+    assert.equal(loaded.length,useGPU||['offline','corrupt'].includes(fault)?1:0);
+  }
+  const expected={missing:'gpu-resource',offline:'gpu-resource',corrupt:'gpu-integrity',transient:'',
+    unknown:'gpu-init',run:'gpu-run',init:'gpu-worker'};
+  if(fault in expected||fault.startsWith('gpu-'))assert.equal(state.reason,expected[fault]??fault);
   if(fault==='run'&&llm)assert.deepEqual(tokens,['partial','','correct']);
-  if(retry&&fault!=='init')assert(statuses.includes('backend'));
-  assert.equal(job,retry&&fault!=='init'?2:1);
+  if(['run','invalid'].includes(fault))assert(statuses.includes('backend'));
+  assert.equal(job,['run','invalid'].includes(fault)?2:1);
   api.unload();
   assert.equal(api.backend(kind),null);
 }
@@ -90,3 +112,6 @@ for(const kind of ['llm','embedding','reranker']){
   console.log('PASS GPU modes, local integrity, retry, cancellation, unload',kind);
 }
 await scenario('llm','auto','no-f16');
+for(const fault of ['transient','offline','resource-cancel','gpu-device','gpu-session','gpu-lost','gpu-validation','unknown'])
+  await scenario('embedding','gpu',fault);
+console.log('PASS pinned transient retry, file fallback, cancellation and sanitized stage codes');

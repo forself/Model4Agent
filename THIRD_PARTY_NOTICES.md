@@ -40,6 +40,6 @@ The connection UI, browser connector and optional loopback relay are original MI
 
 ## 共用文件引擎 / Shared document engines
 
-文件檢索、分類、相似度、問答與舊版 Qwen 建置流程源自 Knowledge4Agent 1.3.0。OCR、手寫辨識、翻譯及掃描推論介面源自 Pdf4Agent 1.30.0。兩者皆為 MIT，原始聲明見上方連結。這些介面由 Model4Agent 維護。文件用的第三方執行庫、字型、訓練資料和權重由使用端或另附模型包提供，請保留各包的原始授權與通知。
+文件檢索、分類、相似度、問答與舊版 Qwen 建置流程源自 Knowledge4Agent 1.3.0。OCR、手寫辨識、翻譯及掃描推論介面源自 Pdf4Agent 1.30.0。兩者皆為 MIT，原始聲明見上方連結。這些介面由 Model4Agent 維護。PP-OCRv6 的 GPU 執行庫隨 Model4Agent 和 Pdf4Agent 發布。其餘文件執行庫、字型、訓練資料和權重由使用端或模型包提供。請保留各包的原始授權與通知。文件引擎的 WebGPU 改動及 Mozilla MPL-2.0 原始碼說明見兩個應用程式隨附的文件引擎通知（Model4Agent 內為 engines/NOTICES.md）。
 
-Retrieval, classification, similarity, question answering and the legacy Qwen build originate in Knowledge4Agent 1.3.0. OCR, handwriting, translation and scanning adapters originate in Pdf4Agent 1.30.0. Both are MIT licensed with the original notices linked above. Model4Agent maintains these adapters. The host or separate packs supply third-party document runtimes, fonts, training data and weights. Retain each distribution’s licenses and notices.
+Retrieval, classification, similarity, question answering and the legacy Qwen build originate in Knowledge4Agent 1.3.0. OCR, handwriting, translation and scanning adapters originate in Pdf4Agent 1.30.0. Both are MIT licensed with the original notices linked above. Model4Agent maintains these adapters. Model4Agent and Pdf4Agent include the PP-OCRv6 GPU runtime. The host or optional packs supply other runtimes, fonts, training data and weights. See the document engine notices (engines/NOTICES.md in Model4Agent) for the WebGPU changes and the Mozilla MPL-2.0 source offer. Retain each distribution’s licenses and notices.

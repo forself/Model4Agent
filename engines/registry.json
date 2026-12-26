@@ -8,7 +8,8 @@
       "js/handwriting-pack-info.js",
       "js/handwriting-preprocess.js",
       "js/handwriting-correction.js",
-      "js/handwriting-worker.js"
+      "js/handwriting-worker.js",
+      "js/ocr-accelerator.js"
     ],
     "glm-ocr": [
       "js/glm-pack-info.js",

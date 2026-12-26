@@ -4,6 +4,30 @@
 
 在瀏覽器本機選用影像處理、文件問答、語意向量和重排模型。主程式是純靜態網頁，解壓後直接開啟 index.html。推論在本機執行，無須伺服器、Node.js、帳號或 API 金鑰。使用者輸入與模型不寫入瀏覽器資料庫。
 
+## 1.7.0 文件模型的運算裝置
+
+Model4Agent、Knowledge4Agent 1.5.0 和 Pdf4Agent 1.32.0 共用本機推論引擎。開啟 index.html，在載入 ZIP 前選擇「自動選擇運算裝置」、「優先使用 WebGPU」或「只使用 CPU」。選項於下次載入套用，已載入清單會顯示實際裝置。沿用原版模型 ZIP，無須重新下載。以檔案開啟時請解壓完整主程式並保留相鄰檔案。線上使用 HTTPS 或 localhost。
+
+| 工作 | 自動模式 | 原因 |
+| --- | --- | --- |
+| Qwen2.5 0.5B、1.5B | 支援 shader-f16 時嘗試 WebGPU | 首次預熱較慢，多次本機問答較快 |
+| MiniLM 向量、mMARCO 重排 | CPU | 量化模型處理短文字時會頻繁在 CPU 和 GPU 之間傳輸 |
+| PP-OCRv6 | 已知少於 16 頁且總像素低於 300 萬時選 CPU，其他情形嘗試 GPU | 此門檻為實測估計，單張可能因啟動成本變慢 |
+| GLM-OCR | 優先 WebGPU，失敗以相同 Q4 權重在 CPU 執行 | CPU 耗時與記憶體需求仍高 |
+| Tesseract | CPU | 原版為 WebAssembly |
+| 六向翻譯 | CPU | 可手選 WebGPU 混合運算，需 WebAssembly JSPI，短文可能全程使用 CPU |
+
+本機問答將原模型包驗證完畢後才會按需載入同站或相鄰的 qwen-accelerator.js 或 semantic-accelerator.js。無硬體、初始化或運算失敗時會清除未完成的串流文字，再用原始模型重試。取消、卸載或模型 ZIP 校驗失敗不會重跑。WebGPU 包含 CPU 混合運算，不保證輸出逐字相同。無法在作業系統關閉分頁後繼續重試。敏感模式及雲端傳輸確認規則維持原樣。
+
+~~~js
+await Model4Agent.load(file, { backend: 'auto' }) // auto | gpu | cpu
+const result = await Model4Agent.embed(['差旅申請規則'])
+console.log(Model4Agent.backend('embedding')) // requested, backend, reason
+Model4Agent.unload('embedding')
+~~~
+
+範例使用 MiniLM 模型 ZIP。OCR 與翻譯的呼叫方式見[文件引擎](engines/README.md)和[授權及修改說明](engines/NOTICES.md)。建置可執行 npm ci、npm run build，另可使用 npm run test:text-gpu 和 npm run test:document-gpu 測試回退。一般使用者不需安裝 Node.js。
+
 ## 1.6.0 影像 WebGPU 加速
 
 Image4Agent 0.5.0 與本頁使用相同的 Model4Agent 影像引擎和 Bricks4Agent 選單。七個影像模型 ZIP 都可沿用。解壓主程式後請保留 vision 目錄，直接開啟 index.html。支援完整本機檔案存取的瀏覽器可以斷網操作。線上版需要 HTTPS 或 localhost。
@@ -50,7 +74,7 @@ Choose a task and model. All six v1.3.0 and v1.4.0 ZIPs still work. Under object
 
 ## 1.2.1 啟動與載入
 
-主頁開啟時只讀取一份樣式表、Bricks4Agent 元件和主程式。先為連線面板和模型清單預留空間，避免試跑表單及說明在載入時突然移動。僅在使用者選擇檔案後才載入模型。共用 API 沿用 1.2.0，既有模型包可繼續使用。
+主頁開啟時只讀取一份樣式表、Bricks4Agent 元件和主程式。先為連線面板和模型清單預留空間，避免試跑表單及說明在載入時突然移動。僅在使用者選擇檔案後才載入模型。共用 API 1.7.0 保留既有模型包及呼叫方式。
 
 開發時修改程式或樣式後，以 `npm run build:startup` 重建 startup.css 與 startup.js。`npm run build` 也會重建、驗證來源及封裝。執行 `npm run test:startup` 可在 Chrome 與 Edge 的電腦、平板及手機模擬尺寸驗證本機 HTTP 及斷網檔案。使用 `-- --root 解壓資料夾` 改測已解壓的 ZIP。每組預設跑三次冷啟動，再將最後一份程式延遲 350 毫秒，記錄首次繪製、最大內容繪製、控制項完成及位移分數。
 

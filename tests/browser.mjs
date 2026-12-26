@@ -18,6 +18,7 @@ const allowed=new Set(['','index.html','startup.css','vendor/bricks.js','startup
 let started=false;
 await ctx.route(/^https?:/i,route=>{
   const r=route.request();
+  if(!local&&started&&r.method()==='GET'&&r.resourceType()==='script'&&['semantic-accelerator.js','qwen-accelerator.js'].some(name=>new URL(name,site).href===r.url()))return route.continue();
   if(!local&&!started&&allowed.has(r.url())&&r.method()==='GET')return route.continue();
   if(!local&&!started&&r.resourceType()==='script')check.extraScript++;
   else check.network.push(r.url());

@@ -6,8 +6,8 @@ import JSZip from 'jszip';
 import './verify.mjs';
 process.chdir(fileURLToPath(new URL('../',import.meta.url)));
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-const files=['vision-panel.js','vision-panel.css','engines/registry.json','engines/README.md','.gitignore','.gitattributes','.nojekyll','LICENSE','README.md','THIRD_PARTY_NOTICES.md','index.html','startup.js','startup.css','app.js','app.css','catalog.js','manager.js','retrieval.js','panel.js','panel.css','CONNECT.md','connection.js','connection.css','bridge.html','bridge.js','providers.js','relay.mjs','package.json','package-lock.json'];
-for (const dir of ['vision','vision/licenses','engines/js','engines/scripts','scripts','tests','vendor','licenses','model-notices']) {
+const files=['qwen-accelerator.js','semantic-accelerator.js','engines/NOTICES.md','vision-panel.js','vision-panel.css','engines/registry.json','engines/README.md','.gitignore','.gitattributes','.nojekyll','LICENSE','README.md','THIRD_PARTY_NOTICES.md','index.html','startup.js','startup.css','app.js','app.css','catalog.js','manager.js','retrieval.js','panel.js','panel.css','CONNECT.md','connection.js','connection.css','bridge.html','bridge.js','providers.js','relay.mjs','package.json','package-lock.json'];
+for (const dir of ['vision','vision/licenses','engines/js','engines/gpu','engines/scripts','scripts','tests','vendor','licenses','model-notices']) {
   for(const entry of fs.readdirSync(dir,{withFileTypes:true})){
     if(dir==='vision'&&entry.name==='licenses'&&entry.isDirectory())continue;
     const name=dir+'/'+entry.name;
@@ -15,7 +15,7 @@ for (const dir of ['vision','vision/licenses','engines/js','engines/scripts','sc
     files.push(name);
   }
 }
-for (const required of ['vision/accelerator.js','THIRD_PARTY_NOTICES.md','vision/NOTICES.md','vision/licenses/BiRefNet-MIT.txt','model-notices/ort-MIT.txt','model-notices/ort-ThirdPartyNotices.txt','licenses/Bricks4Agent-MIT.txt'])assert(files.includes(required),required);
+for (const required of ['engines/NOTICES.md','engines/js/ocr-accelerator.js','engines/js/translation-worker.js','qwen-accelerator.js','semantic-accelerator.js','model-notices/README.md','model-notices/wllama-MIT.txt','model-notices/tokenizers.txt','vision/accelerator.js','THIRD_PARTY_NOTICES.md','vision/NOTICES.md','vision/licenses/BiRefNet-MIT.txt','model-notices/ort-MIT.txt','model-notices/ort-ThirdPartyNotices.txt','licenses/Bricks4Agent-MIT.txt'])assert(files.includes(required),required);
 const zip=new JSZip();
 const date=new Date('2026-01-01T00:00:00Z');
 const entries={};

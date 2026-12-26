@@ -8,10 +8,11 @@ const args=process.argv.slice(2),arg=(n,d)=>args.includes(n)?args[args.indexOf(n
 const site=new URL(arg('--url',pathToFileURL(resolve(arg('--root','.'),'index.html')).href));
 const local=site.protocol==='file:',full=args.includes('--packs');
 const channel=arg('--browser','chrome'),width=Number(arg('--width','1366'));
-const resultDir='output/120-'+(local?'file':site.hostname)+'-'+channel+'-'+width+'-'+(full?'full':'ui');
+const checkGPU=args.includes('--gpu');
+const resultDir=arg('--out','output/170-'+(local?'file':site.hostname)+'-'+channel+'-'+width+'-'+(full?'full':'ui'));
 await mkdir(resultDir,{recursive:true});
 const check={pass:false,channel,width,site:site.href,tests:[],inference:[],errors:[],network:[],extraScript:0};
-const browser=await chromium.launch({channel});
+const browser=await chromium.launch({channel,args:process.env.GPU_LUID?['--use-adapter-luid='+process.env.GPU_LUID]:[]});
 const ctx=await browser.newContext({offline:local,serviceWorkers:'block',viewport:{width,height:900},hasTouch:width<=768,isMobile:width<=768});
 const p=await ctx.newPage();
 const allowed=new Set(['','index.html','startup.css','vendor/bricks.js','startup.js'].map(x=>new URL(x,site).href));
@@ -38,7 +39,7 @@ async function openPage(privateSession=false){
   await ctx.setOffline(local);
   await p.goto(new URL(privateSession?'index.html#private':site.href,site).href);
   await p.waitForSelector('#m4a-import');
-  if(!local)await ctx.setOffline(true);
+  if(!local&&!checkGPU)await ctx.setOffline(true);
   started=true;
 }
 try{
@@ -85,6 +86,11 @@ try{
     test('Reject a same-size invalid pack before worker creation');
     for(const i of [0,2,3,1]){
       const m=ids[i];
+      const requested=i===0?'auto':'gpu';
+      if(checkGPU&&i===2){
+        await click('#m4a-compute .dropdown__selector');
+        await click('.dropdown__menu:visible [data-value="gpu"]');
+      }
       const t=Date.now();
       const picker=p.waitForEvent('filechooser');
       await click('#m4a-import');
@@ -97,7 +103,9 @@ try{
       await click('#run');
       await wait(()=>!document.querySelector('#run').disabled||!document.querySelector('#runtime').innerText.includes('執行'));
       const output=await p.locator('#result').textContent();
-      check.inference.push({id:m.id,loadMs,inferenceMs:Date.now()-runAt,output});
+      const device=await p.evaluate(kind=>Model4Agent.backend(kind),m.kind);
+      if(checkGPU){assert.equal(device.requested,requested);assert.equal(device.backend,'webgpu',JSON.stringify(device))}
+      check.inference.push({id:m.id,device,loadMs,inferenceMs:Date.now()-runAt,output});
       assert.ok(m.kind==='llm'?/七|7/.test(output):output.startsWith('第 1 段'),m.id+' '+output);
       await fit();await shot(m.id);
       test('Load, execute, validate results '+m.id);
@@ -111,6 +119,17 @@ try{
     await click('#m4a-unload-reranker');await click('#m4a-unload-embedding');
     assert.deepEqual(await active(),[null,null,null]);
     test('Interrupt generation, clear text and unload independently');
+    if(checkGPU){
+      await click('#m4a-compute .dropdown__selector');
+      await click('.dropdown__menu:visible [data-value="cpu"]');
+      await p.setInputFiles('#m4a-file',paths[2]);
+      await wait(()=>Model4Agent.active('embedding')?.id==='minilm');
+      assert.equal(await p.evaluate(()=>Model4Agent.backend('embedding').reason),'requested');
+      await click('#run');
+      await wait(()=>document.querySelector('#result').innerText.startsWith('第 1 段'));
+      await fit();
+      test('Manual CPU inference');
+    }
   }
   await p.goto('about:blank');
   await openPage(true);

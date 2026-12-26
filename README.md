@@ -4,9 +4,17 @@
 
 在瀏覽器本機選用影像處理、文件問答、語意向量和重排模型。主程式是純靜態網頁，解壓後直接開啟 index.html。推論在本機執行，無須伺服器、Node.js、帳號或 API 金鑰。使用者輸入與模型不寫入瀏覽器資料庫。
 
-## 1.7.0 文件模型的運算裝置
+## 1.7.1 首次載入與回退
 
-Model4Agent、Knowledge4Agent 1.5.0 和 Pdf4Agent 1.32.0 共用本機推論引擎。開啟 index.html，在載入 ZIP 前選擇「自動選擇運算裝置」、「優先使用 WebGPU」或「只使用 CPU」。選項於下次載入套用，已載入清單會顯示實際裝置。沿用原版模型 ZIP，無須重新下載。以檔案開啟時請解壓完整主程式並保留相鄰檔案。線上使用 HTTPS 或 localhost。
+線上選擇 WebGPU 時，若瀏覽器回報加速指令碼載入失敗，等候 350 毫秒後僅向同一個網址重試一次，兩次使用相同的 SRI 指紋。載入時間與 GPU 初始化預算分開。缺少 GPU、驗證解壓後的內容失敗、執行失敗或超時會在本機切回 CPU。取消或卸載會阻止後續重試。file:// 模式只使用本機檔案，原有模型 ZIP 仍相容。
+
+可透過 Model4Agent.backend('embedding') 讀取實際裝置。resourceRetried 為 true 表示曾重試資源載入。reason 可以區分 gpu-resource（瀏覽器拒絕或無法載入，可能包含網路或 SRI）、gpu-integrity（解碼或指紋不符）、gpu-adapter、gpu-device、gpu-worker、gpu-session、gpu-lost、gpu-validation、gpu-run 及不同階段的逾時。瀏覽器不會透過 script.onerror 揭露實際的網路或 SRI 錯誤。診斷只使用固定代碼，不記錄文件內容或原始錯誤。
+
+The same-origin script is retried once after an HTTP(S) script load error, with the original integrity pin. Decoding, digest and GPU failures retain the local CPU fallback. Offline file access never retries over the network. The optional resourceRetried flag and fixed stage codes describe the selected backend without logging user content.
+
+## 文件模型的運算裝置
+
+Model4Agent、Knowledge4Agent 1.5.1 和 Pdf4Agent 1.32.1 共用本機推論引擎。開啟 index.html，在載入 ZIP 前選擇「自動選擇運算裝置」、「優先使用 WebGPU」或「只使用 CPU」。選項於下次載入套用，已載入清單會顯示實際裝置。沿用原版模型 ZIP，無須重新下載。以檔案開啟時請解壓完整主程式並保留相鄰檔案。線上使用 HTTPS 或 localhost。
 
 | 工作 | 自動模式 | 原因 |
 | --- | --- | --- |

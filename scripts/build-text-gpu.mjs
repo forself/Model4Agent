@@ -31,8 +31,9 @@ const source=text('scripts/semantic.mjs');
 const device=text('scripts/gpu-semantic.mjs');
 const contents=source.replace("import * as ort from 'onnxruntime-web/wasm';",()=>device)
   .replace("ort.env.wasm.numThreads = 1;", "await bindHardware();\n  ort.env.wasm.numThreads = 1;")
+  .replaceAll("self.postMessage({ type: 'error' })", "self.postMessage({type:'error',reason:gpuStage})")
   .replace("executionProviders: ['wasm']","executionProviders: [{name:'webgpu',storageBufferCacheMode:'simple'},'wasm']");
-assert(contents.includes('await bindHardware()')&&contents.includes("name:'webgpu'"));
+assert(contents.includes('reason:gpuStage')&&contents.includes('await bindHardware()')&&contents.includes("name:'webgpu'"));
 const semantic=(await build({...base,stdin:{contents,resolveDir:process.cwd()},plugins:[semanticTokenizer()]})).outputFiles[0].contents;
 const wasm=fs.readFileSync('node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.wasm');
 assert.equal(hash(wasm),'ca319e9539cd0f1e291cf56074760121eaf39650f5dbf84b6e52c07f4b2944ec');

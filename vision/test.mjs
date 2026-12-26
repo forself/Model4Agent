@@ -8,13 +8,15 @@ import './vision.js';
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
 const channel = process.argv[2] || 'chrome';
+const backend = process.env.VISION_BACKEND || 'auto';
+assert.ok(['auto','gpu','cpu'].includes(backend));
 const root = 'output/vision/';
 fs.mkdirSync(root, {recursive:true});
 fs.writeFileSync(root+'test.html', `<!doctype html><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'none'">
 <input type="file"><script src="../../vision/vision.js"></script>`);
 const browser = await chromium.launch({channel});
-const report = {channel, packs:[], errors:[], requests:[]};
+const report = {channel, backend, packs:[], errors:[], requests:[]};
 try {
   const context = await browser.newContext({offline:true, serviceWorkers:'block'});
   const page = await context.newPage();
@@ -25,7 +27,7 @@ try {
   for (const entry of Model4AgentVision.catalog) {
     if(process.argv[3] && entry.id!==process.argv[3])continue;
     await page.locator('input').setInputFiles(resolve('dist/vision/',entry.archive));
-    const result = await page.evaluate(async expected => {
+    const result = await page.evaluate(async ({expected, backend}) => {
       const v = globalThis.Model4AgentVision;
       const file = document.querySelector('input').files[0];
       const assert = (expr, why) => { if (!expr) throw Error(why); };
@@ -40,10 +42,12 @@ try {
       const bad = new Blob([file.slice(0,-1), tail]);
       await v.load(bad).then(() => {throw Error('Modified ZIP accepted');},
         e => assert(e.message.includes('SHA-256'), 'Modified ZIP did not reach verification'));
-      const loaded = await v.load(file, {onProgress});
+      const loaded = await v.load(file, {onProgress, backend});
       assert(loaded.id === expected.id && v.current === loaded, 'Wrong entry');
       assert(log.at(-1).p === 100, 'Incomplete loading progress');
-      const timings = {id:loaded.id, initMs:Math.round(performance.now()-t), runs:[]};
+      assert(['webgpu','cpu'].includes(v.backend), 'Engine not identified');
+      if (backend === 'cpu' || (backend === 'auto' && loaded.id === 'modnet')) assert(v.backend === 'cpu', 'CPU policy violated');
+      const timings = {id:loaded.id, backend:v.backend, fallback:v.fallback, initMs:Math.round(performance.now()-t), runs:[]};
       function fixture(w, h) {
         const src = new ImageData(w,h);
         for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -87,7 +91,7 @@ try {
         }
         const digest = await crypto.subtle.digest('SHA-256',pixels);
         const hash = Array.from(new Uint8Array(digest), n=>n.toString(16).padStart(2,'0')).join('');
-        timings.runs.push({task,scale,level,w,h,ms:Math.round(performance.now()-start),min,max,delta,hash});
+        timings.runs.push({backend:v.backend,fallback:v.fallback,task,scale,level,w,h,ms:Math.round(performance.now()-start),min,max,delta,hash});
         return hash;
       }
       if (loaded.kind==='enhance') {
@@ -127,7 +131,11 @@ try {
         }
       }
       return timings;
-    }, entry);
+    }, {expected:entry, backend});
+    if (process.env.VISION_REQUIRE_GPU === '1' && !(backend === 'auto' && entry.id === 'modnet')) {
+      assert.equal(result.backend,'webgpu',entry.id+' '+result.fallback);
+      assert.ok(result.runs.every(r => r.backend === 'webgpu'),entry.id+' unexpectedly fell back');
+    }
     console.log(JSON.stringify(result));
     report.packs.push(result);
   }

@@ -1,4 +1,5 @@
-/*! Model4Agent | MIT | Image model catalog and local ZIP control */
+/*! Model4Agent | MIT | Image model catalog and local ZIP control
+ * Shared WebGPU and CPU controls for Model4Agent and Image4Agent. */
 (()=>{
   'use strict';
   function mount(host,{ui=globalThis.ModelBricks,privateSession=false,onChange=()=>{},onState=()=>{}}={}){
@@ -13,6 +14,18 @@
       privacy:'敏感模式僅載入本機 ZIP。',pick:'使用本機檔案',
       category:'選擇用途',model:'選擇影像模型',defaultModel:'使用預設模型',
       switchPack:'請載入所選 ZIP。目前已載入',
+      mode:'運算模式',auto:'自動',gpu:'優先 WebGPU',cpu:'僅 CPU',seconds:' 秒',
+      newMode:'已更換模式。請重新載入模型 ZIP。',loadedIn:'載入 ',ranIn:'推論 ',
+      autoHint:'依模型與裝置選擇，無法使用 WebGPU 時改用 CPU。切換模式會卸載模型並清除預覽。',
+      cpuHint:'使用本機 CPU。更換模式會卸載模型並清除預覽。',
+      gpuHint:'顯示卡加速可能增加記憶體用量，失敗時改用 CPU。切換模式會卸載模型並清除預覽。',
+      fallback:{
+        unsupported:'瀏覽器或裝置無法使用 WebGPU',
+        failed:'WebGPU 載入或運算失敗',
+        timeout:'WebGPU 等待逾時',
+        'device-lost':'與顯示卡的連線中斷',
+        policy:'自動模式為此模型選用 CPU'
+      },
       use:{
         modnet:'輕量人像去背，適合自拍。帽子與手持物可能要手動修補。',
         'ppmatting-v2':'均衡型人像去背，兼顧速度與輪廓細節。建議先試這款。',
@@ -32,7 +45,7 @@
       'Vision worker failed':'推論失敗，請確認裝置支援 WebAssembly SIMD 並重新載入模型。',
       'Image too large':'圖片過大，請先縮小圖片。'
     };
-    const phases={verify:'核對檔案',init:'初始化',remove:'建立遮罩',upscale:'放大',denoise:'降噪'};
+    const phases={verify:'核對檔案',init:'初始化',remove:'建立遮罩',upscale:'放大',denoise:'降噪',fallback:'改用 CPU',webgpu:'啟動 WebGPU'};
     function el(parent,tag,css,text){
       const item=document.createElement(tag);if(css)item.className=css;
       if(text)item.textContent=text;parent.append(item);return item;
@@ -68,8 +81,20 @@
     el(desc,'summary',null,t('title'));
     const facts=el(desc,'p');
     const sha=el(desc,'code');
+    let mode='auto',initTime='',inferTime='';
+    const modeField=el(root,'div','lab-field');
+    el(modeField,'span',null,t('mode'));
+    const engine=mountAt(modeField,'Dropdown',{
+      items:['auto','gpu','cpu'].map(value=>({value,label:t(value)})),value:mode,
+      size:'large',onChange:changeMode
+    },'vpBackend');
+    const modeHint=el(root,'div','vp-hint');
+    modeHint.id='vpBackendHint';
+    engine.selector.setAttribute('aria-label',t('mode'));
+    engine.selector.setAttribute('aria-describedby',modeHint.id);
     const actions=el(root,'div','vp-actions');
     const status=el(root,'div','vp-status');status.id='vpStatus';status.setAttribute('role','status');
+    const result=el(root,'div','vp-hint');result.id='vpBackendStatus';result.setAttribute('role','status');
     const bar=mountAt(root,'Progress',{controlOnly:true,max:100,value:0},'vpProgress');
     bar.element.setAttribute('aria-label',t('process'));
     el(root,'small',null,t(privateSession?'privacy':'note'));
@@ -90,6 +115,24 @@
     function report(msg,error=false){
       status.textContent=msg;status.dataset.error=String(error);
     }
+    function changeMode(next){
+      if(destroyed||job||blocked||next===mode)return;
+      mode=next;
+      const loaded=!!active;
+      api.unload();active=null;
+      select(selected);
+      if(loaded)report(t('newMode'));
+    }
+    const actual=()=>api.backend==='webgpu'?'WebGPU':api.backend==='cpu'?'CPU':'';
+    function showBackend(){
+      if(!active){initTime='';inferTime='';}
+      const backend=active&&api.backend||'';
+      const why=backend==='cpu'&&mode!=='cpu'?api.fallback||'':'';
+      root.dataset.mode=mode;root.dataset.backend=backend;root.dataset.fallback=why;
+      result.hidden=!backend;
+      result.textContent=backend?[actual(),initTime&&t('loadedIn')+initTime,
+        inferTime&&t('ranIn')+inferTime,why&&t('fallback.'+why)].filter(Boolean).join(' · '):'';
+    }
     function select(item){
       if(!item||destroyed||job||blocked)return;
       selected=item;
@@ -108,6 +151,9 @@
       }
       if(model.getValue()!==selected.id)model.setValue(selected.id);
       model.setDisabled(busy);
+      engine.setDisabled(busy);
+      modeHint.textContent=t(mode+'Hint');
+      showBackend();
       for(const {w,item} of links)w.element.hidden=item!==selected;
       hint.textContent=t('use.'+selected.id);
       summary.textContent=(models.length===1?selected.name+' · ':'')+size(selected)+' · '+selected.license;
@@ -124,6 +170,8 @@
     async function operate(title,fn){
       if(job||blocked)throw Error(t('process'));
       const control=job=new AbortController();
+      const start=performance.now();
+      inferTime='';
       bar.setValue(0);report(title+' 0%');sync();
       try{
         const value=await fn({signal:control.signal,onProgress:(p,stage)=>{
@@ -132,6 +180,8 @@
           bar.setValue(pct);report((phases[stage]||title)+' '+pct+'%');
         }});
         control.signal.throwIfAborted();
+        const elapsed=((performance.now()-start)/1000).toFixed(2)+t('seconds');
+        if(title===t('verify'))initTime=elapsed;else inferTime=elapsed;
         report((title===t('verify')?t('ready'):t('done'))+' · '+active.name);
         return value;
       }catch(e){
@@ -153,7 +203,7 @@
       onChange(selected,null);
       try{
         await operate(t('verify'),async opt=>{
-          const result=await api.load(file,opt);
+          const result=await api.load(file,{...opt,backend:mode});
           active=byId.get(result.id);
           if(!active)throw Error(t('error'));
           selected=active;
@@ -175,6 +225,7 @@
     report(t('empty'));sync();
     return {run,destroy,select:kind=>select(choice.get(kind)),selectId:id=>select(byId.get(id)),
       get active(){return active},get selected(){return selected}, get busy(){return !!job},
+      get timing(){return active===selected&&active&&inferTime?actual()+' · '+inferTime:'';},
       cancel:()=>job?.abort(),disable(value){blocked=value;sync()}};
   }
   globalThis.Model4AgentVisionPanel=Object.freeze({mount});

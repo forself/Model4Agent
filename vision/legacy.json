@@ -22,5 +22,9 @@
   "swin-photo": {
     "version": "1.4.0",
     "sha256": "842ae4d34b52f635e8e9493b27e25cae7e98c806418120f72f28adde4f46ea27"
+  },
+  "birefnet-lite-512": {
+    "version": "1.5.0",
+    "sha256": "523a4427073a2b5f07469c46e8c4c095f283d92d9f537b93499609e90ad71719"
   }
 }

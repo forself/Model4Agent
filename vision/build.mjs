@@ -8,6 +8,8 @@ import {inflateRawSync} from 'node:zlib';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
 import JSZip from 'jszip';
+import {buildGPU} from './build-gpu.mjs';
+import {promote} from './convert-tiles.mjs';
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
 const read = name => fs.readFileSync(name);
@@ -73,7 +75,7 @@ async function get(url, range) {
   assert.equal(r.status, range ? 206 : 200, url);
   return Buffer.from(await r.arrayBuffer());
 }
-// Build-only conversion. The browser consumes the converted graph directly.
+// Build-time BiRefNet conversion for the immutable 512 ZIP. GPU adaptation is in-memory.
 async function convertBiRefNet(path, spec) {
   const original = cache+'birefnet-lite-fp16.onnx';
   const bytes = fs.existsSync(original) ? read(original) : await get(spec.source);
@@ -130,6 +132,20 @@ async function prepare() {
 }
 
 await prepare();
+// Verify the GPU transformations against the independently serialized ONNX
+// graphs from audit-tiles.py. Reject a changed input even if its size matches.
+const baseGraph = read(cache+'birefnet-lite-512.onnx');
+await assert.rejects(promote(baseGraph.subarray(1)));
+const changed = Buffer.from(baseGraph);
+changed[2289] ^= 127;
+await assert.rejects(promote(changed));
+for (const [fp32, digest] of [
+  [false,'b7686c51b0a4d5c6ac84b145316e3217037696665070e292e40d127ec9842515'],
+  [true,'2e9edd5dc90354bb5dd385e184e19d3427c3045a7899876d6dbc5816502388b7']
+]) {
+  assert.equal(sha(await promote(baseGraph,fp32)), digest, fp32 ? 'GPU FP32' : 'GPU FP16');
+  assert.equal(sha(baseGraph),sources['birefnet-lite-512.onnx'].sha256);
+}
 const bundleWorker = async path => (await build({
   entryPoints:[path], bundle:true, format:'iife', target:'es2022',
   platform:'browser', minify:true, legalComments:'inline',
@@ -156,7 +172,9 @@ const notices = {
 const catalog = [];
 for (const {weights, ...entry} of packs) {
   const frozen = legacy[entry.id];
-  const version = frozen?.version || '1.5.0';
+  assert.ok(frozen,'Missing ZIP pin '+entry.id);
+  const {version} = frozen;
+  const biref = version === '1.5.0';
   const original = version === '1.3.0';
   const archive = 'Model4Agent-'+entry.id+'-'+version+'.zip';
   const zip = new JSZip(), entries = {}, regions = {};
@@ -167,22 +185,22 @@ for (const {weights, ...entry} of packs) {
     entries[name] = {...spec, sha256, bytes:bytes.length};
   };
   const payloads = ['worker.js', 'runtime.wasm', ...weights];
-  add('worker.js', original ? worker : frozen ? photoWorker : birefWorker);
+  add('worker.js', original ? worker : biref ? birefWorker : photoWorker);
   add('runtime.wasm', wasm, {source:'https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.31.1.tgz'});
   for (const name of weights) add(name, read(cache+name), sources[name]);
-  const noticeText = read(frozen ? 'vision/NOTICES-'+version.slice(0,-2)+'.md' : 'vision/NOTICES.md');
+  const noticeText = read(!biref ? 'vision/NOTICES-'+version.slice(0,-2)+'.md' : 'vision/NOTICES.md');
   for (const header of ['## 繁體中文','## English']) assert.ok(noticeText.includes(header));
   if (!original) {
     const [zh,en] = noticeText.toString().split('## English');
     const required = ['PP-MattingV2','PP-Matting','Swin-UNet Photo','ppmatting_v1.onnx','ppmatting_v2.onnx','swin_unet/photo','nunif-MIT.txt','Apache-2.0'];
-    if (!frozen) required.push(entry.name,'BiRefNet-MIT.txt',weights[0],'model_fp16.onnx',
+    if (biref) required.push(entry.name,'BiRefNet-MIT.txt',weights[0],'model_fp16.onnx',
       sources[weights[0]].transform,sources[weights[0]].sha256);
     for (const term of required) {
       assert.ok(zh.includes(term) && en.includes(term),'Missing bilingual notice: '+term);
     }
   }
   add('NOTICES.md', noticeText);
-  if (!frozen) add('licenses/BiRefNet-MIT.txt', read('vision/licenses/BiRefNet-MIT.txt'), notices['BiRefNet-MIT.txt']);
+  if (biref) add('licenses/BiRefNet-MIT.txt', read('vision/licenses/BiRefNet-MIT.txt'), notices['BiRefNet-MIT.txt']);
   if (!original) for (const name of ['PaddleSeg-Apache-2.0.txt','ppmatting-Apache-2.0.txt']) {
     add('licenses/'+name,read('vision/licenses/'+name),notices[name]);
   }
@@ -209,7 +227,7 @@ for (const {weights, ...entry} of packs) {
     if (payloads.includes(name)) regions[name] = [start,pos];
   }
   const sha256 = sha(bytes);
-  if (frozen) assert.equal(sha256,frozen.sha256,'Published '+version+' pack changed: '+entry.id);
+  assert.equal(sha256,frozen.sha256,'Published '+version+' pack changed: '+entry.id);
   const path = dest + archive;
   if (check) {
     assert.equal(sha(read(path)), sha256);
@@ -228,3 +246,4 @@ assert.match(before, marker);
 const after = before.replace(marker, '/* BEGIN PACKS */'+JSON.stringify(catalog,null,2)+'/* END PACKS */');
 if (check) assert.equal(after, before, 'Vision catalog is stale');
 else if (before !== after) fs.writeFileSync(script, after);
+await buildGPU(check);

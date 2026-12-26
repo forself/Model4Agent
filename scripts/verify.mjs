@@ -10,6 +10,7 @@ const read=p=>fs.readFileSync(p,'utf8');
 const json=p=>JSON.parse(read(p));
 const sha=p=>createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 execFileSync(process.execPath,['scripts/build-ui.mjs','--check'],{stdio:'inherit'});
+execFileSync(process.execPath,['vision/build-gpu.mjs','--check'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/build-startup.mjs','--check'],{stdio:'inherit'});
 for(const file of ['tests/engines.mjs','tests/retrieval.mjs'])execFileSync(process.execPath,[file],{stdio:'inherit'});
 for(const file of ['vision-panel.js','vision/vision.js','vision/photo-worker.mjs','vision/biref-worker.mjs','connection.js','bridge.js','providers.js','relay.mjs','panel.js','catalog.js','app.js','manager.js'])execFileSync(process.execPath,['--check',file]);
@@ -71,6 +72,15 @@ for(const m of vision){
     assert.equal(read(path+'.sha256').trim(),m.sha256+'  '+m.archive);
   }
 }
+const gpuNotices=read('THIRD_PARTY_NOTICES.md').split('## English');
+assert.equal(gpuNotices.length,2);
+for(const section of gpuNotices){
+  for(const phrase of ['WebGPU','vision/accelerator.js','ONNX Runtime Web 1.31.1','ort-MIT.txt','ort-ThirdPartyNotices.txt','BiRefNet-MIT.txt','FP32','ZhengPeng'])assert(section.includes(phrase),phrase);
+}
+for(const name of ['ort-MIT.txt','ort-ThirdPartyNotices.txt','emscripten.txt','llvm.txt','musl-COPYRIGHT.txt','detect-browser.txt','wasm-feature-detect-LICENSE.txt','unicode.txt','licenses-LICENSE-jsonhpp.txt','licenses-LICENSE-shaderc.txt']){
+  assert.equal(sha(notices+name),attr[name].sha256,name);
+}
+assert.equal(globalThis.Model4AgentVision.backend,null);
 const bilingual=read('vision/NOTICES.md').split('## English');
 assert.equal(bilingual.length,2);
 assert(bilingual[0].includes('繁體中文'));

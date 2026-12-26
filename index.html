@@ -52,7 +52,7 @@
     </section>
     <section id="images" aria-labelledby="imageTitle">
       <h2 id="imageTitle">影像 AI</h2>
-      <p>先選用途，再選模型。下載後保留完整 ZIP，在這裡試跑或到 Image4Agent 編輯圖片。影像模型一次載入一個，換包時會釋放上一個模型。</p>
+      <p>先選用途，再選模型。下載後保留完整 ZIP，在這裡試跑或到 Image4Agent 編輯圖片。預設自動選擇 WebGPU 或 CPU，無法加速時會改用 CPU。一次只載入一個影像模型。</p>
       <div id="visionHost"></div>
       <div id="visionTrial" class="vp-actions"></div>
       <canvas id="visionPreview" hidden role="img" aria-label="影像試跑結果"></canvas>
@@ -71,7 +71,7 @@
   </main>
   <footer>
     <div class="wrap bar">
-      <span>Model4Agent 1.5.0</span>
+      <span>Model4Agent 1.6.0</span>
       <nav id="external" aria-label="專案資源" hidden>
         <a href="https://github.com/forself/Model4Agent/releases/latest/download/Model4Agent.zip" rel="noreferrer">下載主程式</a>
         <a href="https://github.com/forself/Model4Agent" rel="noreferrer">GitHub</a>

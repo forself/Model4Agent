@@ -1,6 +1,6 @@
 {
   "name": "model4agent",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "private": true,
   "modelPackVersion": "1.0.0",
   "type": "module",
@@ -13,16 +13,18 @@
     "verify": "node scripts/verify.mjs",
     "build:startup": "node scripts/build-startup.mjs",
     "build:vision": "node vision/build.mjs --download",
-    "test:vision": "node vision/build.mjs --check && node vision/test.mjs chrome && node vision/test.mjs msedge && node tests/vision-ui.mjs",
+    "test:vision": "npm run test:gpu && node vision/build.mjs --check && node vision/test.mjs chrome && node vision/test.mjs msedge && node tests/vision-ui.mjs",
     "test:startup": "node tests/startup.mjs",
-    "build": "npm run build:startup && node scripts/package.mjs",
+    "build": "npm run build:gpu && npm run build:startup && node scripts/package.mjs",
     "test": "npm run verify && node tests/browser.mjs",
     "test:providers": "node tests/relay.mjs && node tests/providers.mjs",
     "relay": "node relay.mjs",
     "test:packs": "node tests/browser.mjs --packs",
     "build:legacy": "node scripts/build-legacy.mjs",
     "test:retrieval": "node tests/retrieval.mjs",
-    "test:engines": "node tests/engines.mjs"
+    "test:engines": "node tests/engines.mjs",
+    "build:gpu": "node vision/build-gpu.mjs",
+    "test:gpu": "node vision/build-gpu.mjs --check && node vision/test-fallback.mjs"
   },
   "devDependencies": {
     "@wllama/wllama": "4.1.0",

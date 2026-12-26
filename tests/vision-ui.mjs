@@ -38,6 +38,7 @@ async function run(browser, width) {
   let loading = true;
   await context.route(/^https?:/i, route => {
     const r = route.request(), url = new URL(r.url()); url.hash='';
+    if (!local && !loading && r.method()==='GET' && url.href===new URL('vision/accelerator.js',site).href && r.resourceType()==='script') return route.continue();
     if (!local && loading && allowed.has(url.href) && r.method()==='GET') return route.continue();
     report.network.push([r.method(),r.url()]);
     return route.abort();
@@ -68,7 +69,7 @@ async function run(browser, width) {
     await $('#trialPicture').waitFor();
     if (privateMode) await wait(()=>document.querySelector('#privacy').textContent.includes('僅限本機'));
     await page.waitForLoadState('load');
-    if (!local) await context.setOffline(true);
+    // The hosted app may only request its pinned same-origin accelerator. File tests stay disconnected.
     loading = false;
     assert.deepEqual(await page.evaluate(()=>Model4AgentVision.catalog),packs);
     assert.equal(await $('#images :is(button,a,input,progress):not([data-bricks-mounted])').count(),0);
@@ -78,6 +79,8 @@ async function run(browser, width) {
     assert.equal(await $('#vpModel').getAttribute('data-bricks-mounted'),'Dropdown');
     assert.equal(await $('.vp').getAttribute('data-selected-id'),'modnet');
     assert.equal(await $('.vp-options button').count(),3);
+    assert.equal(await $('.vp').getAttribute('data-mode'),'auto');
+    assert.ok(await $('#vpBackend').isVisible());
     await page.evaluate(()=>{
       const bar = document.querySelector('#vpProgress');
       window.observedVisionProgress = [];
@@ -157,7 +160,10 @@ async function run(browser, width) {
     else assert.ok(result.min<80 && result.max>180, pack.id+' mask lacks contrast '+result.min+'–'+result.max);
     assert.ok(result.progress.some(n=>n>0 && n<100),'No intermediate progress');
     assert.ok((await status()).includes(result.width+' × '+result.height));
-    report.runs.push({id:pack.id,privateMode,initMs,runMs,...result});
+    const backend=await page.evaluate(()=>Model4AgentVision.backend);
+    assert.equal(await $('.vp').getAttribute('data-backend'),backend);
+    assert.match(await $('#vpBackendStatus').innerText(),backend==='webgpu'?/WebGPU.*推論/:/CPU.*推論/);
+    report.runs.push({id:pack.id,backend,privateMode,initMs,runMs,...result});
     await shot((privateMode?'sensitive-':'')+pack.id);
   }
   try {

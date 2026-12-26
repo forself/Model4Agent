@@ -4,6 +4,12 @@
 
 在瀏覽器本機選用影像處理、文件問答、語意向量和重排模型。主程式是純靜態網頁，解壓後直接開啟 index.html。推論在本機執行，無須伺服器、Node.js、帳號或 API 金鑰。使用者輸入與模型不寫入瀏覽器資料庫。
 
+## 1.4.1 文件四角偵測
+
+修正自動裁切切掉行尾文字的問題。偵測程式會沿各邊往外找紙張邊緣。若邊界外可能還有印刷文字，就回報找不到紙張，由使用端保留整張照片並提示。此修正只更新 engines/js/scan-detector.js，供 Pdf4Agent 匯入。模型、權重與模型包沿用原版本。1.4.1 目前只在 main 分支提供，最新發行檔仍為 1.4.0。
+
+Corner detection no longer cuts off the ends of printed lines. It follows each side out to the paper edge and reports no paper when print may lie beyond a side, so the host keeps the whole photo and warns. Only engines/js/scan-detector.js changes. Models and packs are unchanged. Version 1.4.1 is available on the main branch. The latest release remains 1.4.0.
+
 ## 1.4.0 影像 AI
 
 由 Model4Agent 維護影像模型清單、推論程式與載入面板。主程式不含權重。在「影像 AI」先選用途，再從模型選單選擇型號。若只有一款，直接下載該 ZIP。需要多款時，分別下載各自的 ZIP，保持壓縮狀態。回到此頁按「載入模型 ZIP」核對與載入，再按「選圖試跑」。模型中心會將輸入縮至長邊最多 256 px，方便先在手機上確認相容性。敏感模式隱藏下載連結。

@@ -17,7 +17,8 @@
         modnet:'輕量人像去背，適合自拍。帽子與手持物可能要手動修補。',
         'ppmatting-v2':'均衡型人像去背，兼顧速度與輪廓細節。建議先試這款。',
         ppmatting:'精細人像去背，適合髮絲和衣物邊緣。運算較久，建議使用電腦。',
-        u2netp:'輕量物件去背，適合商品、寵物與需要保留配件的人像。',
+        u2netp:'快速物件去背，適合手機或批次處理。複雜輪廓可試 BiRefNet Lite 512。',
+        'birefnet-lite-512':'精細物件去背，採用 512 省記憶體版。比 U²-NetP 慢且需要更多記憶體，建議先試一張。',
         waifu2x:'適合插畫。三級降噪、2× 放大，4× 會連續放大兩次。',
         'swin-photo':'適合照片。三級降噪、原生 2× 和 4× 放大。大圖運算較久，建議使用電腦。'
       }
@@ -138,7 +139,10 @@
           api.unload();active=null;report(t('cancelled'));
         }else {
           active=api.current;
-          report(errors[e.message]||e.message||t('error'),true);
+          const memory = /bad_alloc|out of memory|memory allocation|Array buffer allocation failed/i.test(e.message);
+          report(memory ? (selected.id==='birefnet-lite-512'
+            ? '記憶體不足，請關閉其他分頁，或載入較輕量的 U²-NetP 模型包。'
+            : '記憶體不足，請關閉其他分頁後重新載入模型。') : errors[e.message]||e.message||t('error'),true);
         }
         throw e;
       }finally{job=null;if(!destroyed)sync();}

@@ -12,7 +12,7 @@ const sha=p=>createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 execFileSync(process.execPath,['scripts/build-ui.mjs','--check'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/build-startup.mjs','--check'],{stdio:'inherit'});
 for(const file of ['tests/engines.mjs','tests/retrieval.mjs'])execFileSync(process.execPath,[file],{stdio:'inherit'});
-for(const file of ['vision-panel.js','vision/vision.js','vision/photo-worker.mjs','connection.js','bridge.js','providers.js','relay.mjs','panel.js','catalog.js','app.js','manager.js'])execFileSync(process.execPath,['--check',file]);
+for(const file of ['vision-panel.js','vision/vision.js','vision/photo-worker.mjs','vision/biref-worker.mjs','connection.js','bridge.js','providers.js','relay.mjs','panel.js','catalog.js','app.js','manager.js'])execFileSync(process.execPath,['--check',file]);
 const html=read('index.html'),app=read('vision-panel.js')+read('app.js')+read('panel.js')+read('connection.js')+read('providers.js'),loader=read('manager.js');
 assert.doesNotMatch(html,/<(?:button|input|select|textarea|style|svg)\b|\s(?:style|on\w+)=|<(?:script|link)[^>]+https:/i);
 assert.doesNotMatch(app,/innerHTML|createElement\(['"](?:button|textarea|select|input)['"]\)/);
@@ -47,8 +47,11 @@ assert.equal(sha('licenses/Pdf4Agent-MIT.txt'),sha(notices+'Pdf4Agent-MIT.txt'))
 const config=json('scripts/models.json'),pins=globalThis.Model4AgentCatalog;
 const vision=globalThis.Model4AgentVision.catalog;
 const legacy=json('vision/legacy.json');
-const kinds={modnet:'portrait',u2netp:'object',waifu2x:'enhance','ppmatting-v2':'portrait',ppmatting:'portrait','swin-photo':'enhance'};
+const kinds={modnet:'portrait',u2netp:'object',waifu2x:'enhance','ppmatting-v2':'portrait',ppmatting:'portrait','swin-photo':'enhance','birefnet-lite-512':'object'};
 assert.deepEqual(vision.map(m=>m.id).sort(),Object.keys(kinds).sort());
+assert.equal(vision.find(m=>m.kind==='object').id,'u2netp');
+assert.equal(vision.find(m=>m.id==='birefnet-lite-512').license,'MIT');
+assert.equal(sha('vision/licenses/BiRefNet-MIT.txt'),'92a7089e0915fc32bc40067560b398f1e6a7a5958abd7d04eda393629a5acefb');
 const readme=read('README.md');
 assert(html.includes('Model4Agent '+json('package.json').version));
 assert.equal(json('package-lock.json').packages[''].version,json('package.json').version);
@@ -56,8 +59,8 @@ for(const m of vision){
   const previous=legacy[m.id];
   assert.equal(m.kind,kinds[m.id]);
   assert.match(m.sha256,/^[a-f0-9]{64}$/);
-  if(previous)assert.equal(m.sha256,previous,'Preserve existing ZIP '+m.id);
-  const version=previous?'1.3.0':'1.4.0';
+  if(previous)assert.equal(m.sha256,previous.sha256,'Preserve existing ZIP '+m.id);
+  const version=previous?.version||'1.5.0';
   assert.equal(m.archive,'Model4Agent-'+m.id+'-'+version+'.zip');
   assert.equal(m.url,'https://github.com/forself/Model4Agent/releases/download/v'+version+'/'+m.archive);
   assert(readme.includes(']('+m.url+')'),m.archive+' missing in README');
@@ -72,7 +75,7 @@ const bilingual=read('vision/NOTICES.md').split('## English');
 assert.equal(bilingual.length,2);
 assert(bilingual[0].includes('繁體中文'));
 for(const section of bilingual){
-  for(const phrase of ['MODNet','U²-NetP','waifu2x','DUTS','PP-MattingV2','PP-Matting','Swin-UNet Photo','Apache-2.0','MIT'])assert(section.includes(phrase),phrase);
+  for(const phrase of ['MODNet','U²-NetP','waifu2x','DUTS','PP-MattingV2','PP-Matting','Swin-UNet Photo','BiRefNet Lite 512','BiRefNet-MIT.txt','model_fp16.onnx','birefnet-lite-512.onnx','40812198f12949a9e54e8d484dcbb684942905879ed2bd0f06d0d4ccfb86a35b','Apache-2.0','MIT'])assert(section.includes(phrase),phrase);
 }
 for(const name of ['ppmatting-Apache-2.0.txt','PaddleSeg-Apache-2.0.txt']){
   assert.match(read('vision/licenses/'+name),/Version 2.0, January 2004/);

@@ -1,5 +1,26 @@
 {
-  "modnet": "e2585a7bfef7c4a6015390a8cec23de4d0c944313718c3c2ec3da6bfc217e1d0",
-  "u2netp": "d27ce66ecdc63869fac7e288c4f0a803b9a1e5e64abc1d93fe12943126642238",
-  "waifu2x": "732bf9e3630bfb9efd454fbf595feb1b6894bd751dc8a5546c53b548120cebe2"
+  "modnet": {
+    "version": "1.3.0",
+    "sha256": "e2585a7bfef7c4a6015390a8cec23de4d0c944313718c3c2ec3da6bfc217e1d0"
+  },
+  "u2netp": {
+    "version": "1.3.0",
+    "sha256": "d27ce66ecdc63869fac7e288c4f0a803b9a1e5e64abc1d93fe12943126642238"
+  },
+  "waifu2x": {
+    "version": "1.3.0",
+    "sha256": "732bf9e3630bfb9efd454fbf595feb1b6894bd751dc8a5546c53b548120cebe2"
+  },
+  "ppmatting-v2": {
+    "version": "1.4.0",
+    "sha256": "a883c6dd2d86f1ede74caf3e4fcfa2a8fda0b32c520098a917a40f5325d59d33"
+  },
+  "ppmatting": {
+    "version": "1.4.0",
+    "sha256": "b60dc5c45bbff93c6f1aff56efeefe52a0adcff50ff5f85fe6d638b77e579de7"
+  },
+  "swin-photo": {
+    "version": "1.4.0",
+    "sha256": "842ae4d34b52f635e8e9493b27e25cae7e98c806418120f72f28adde4f46ea27"
+  }
 }

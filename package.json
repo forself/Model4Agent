@@ -1,6 +1,6 @@
 {
   "name": "model4agent",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "private": true,
   "modelPackVersion": "1.0.0",
   "type": "module",

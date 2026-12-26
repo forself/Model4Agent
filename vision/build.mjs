@@ -1,6 +1,7 @@
 // Developer-only: node vision/build.mjs [--download] [--check].
 // Build assets in output/vision and independent release files in dist/vision.
 import fs from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {inflateRawSync} from 'node:zlib';
@@ -17,6 +18,12 @@ const cache = 'output/vision/', dest = 'dist/vision/';
 for (const dir of [cache, dest]) fs.mkdirSync(dir, {recursive:true});
 const waifu = 'https://github.com/nagadomi/nunif/releases/download/0.0.0/waifu2x_onnx_models_20250502.zip';
 const sources = {
+  'birefnet-lite-512.onnx': {
+    source:'https://huggingface.co/onnx-community/BiRefNet_lite-ONNX/resolve/de15b22ba131738a16dff04aab8bdf8dc32e3ac1/onnx/model_fp16.onnx',
+    sourceSha256:'d39b897ceb16ae654c1731f3dba0cf9b368d9cae74b5a57459b455cc8bfec402',
+    transform:'vision/convert_biref.py',
+    sha256:'40812198f12949a9e54e8d484dcbb684942905879ed2bd0f06d0d4ccfb86a35b'
+  },
   'portrait.onnx': {
     source:'https://huggingface.co/Xenova/modnet/resolve/fa2fa546052fba4c08921230a26cc69a333fca12/onnx/model_quantized.onnx',
     sha256:'92e49898c3e05a6d7a944fc67a8cb87c4aad754ffb6ebd949528c7d1105fee3a'
@@ -58,20 +65,33 @@ const packs = [
   {id:'waifu2x', kind:'enhance', name:'waifu2x CUnet', license:'MIT', weights:['scale2x.onnx','noise1.onnx','noise2.onnx','noise3.onnx']},
   {id:'ppmatting-v2', kind:'portrait', name:'PP-MattingV2', license:'Apache-2.0', weights:['ppmatting_v2.onnx']},
   {id:'ppmatting', kind:'portrait', name:'PP-Matting', license:'Apache-2.0', weights:['ppmatting_v1.onnx']},
-  {id:'swin-photo', kind:'enhance', name:'Swin-UNet Photo', license:'MIT', weights:Object.keys(photo).map(name=>'photo-'+name)}
+  {id:'swin-photo', kind:'enhance', name:'Swin-UNet Photo', license:'MIT', weights:Object.keys(photo).map(name=>'photo-'+name)},
+  {id:'birefnet-lite-512', kind:'object', name:'BiRefNet Lite 512', license:'MIT', weights:['birefnet-lite-512.onnx']}
 ];
 async function get(url, range) {
   const r = await fetch(url, {headers:range ? {Range:'bytes='+range} : {}});
   assert.equal(r.status, range ? 206 : 200, url);
   return Buffer.from(await r.arrayBuffer());
 }
+// Build-only conversion. The browser consumes the converted graph directly.
+async function convertBiRefNet(path, spec) {
+  const original = cache+'birefnet-lite-fp16.onnx';
+  const bytes = fs.existsSync(original) ? read(original) : await get(spec.source);
+  assert.equal(sha(bytes), spec.sourceSha256, original);
+  if (!fs.existsSync(original)) fs.writeFileSync(original, bytes);
+  const python = process.env.MODEL4AGENT_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
+  execFileSync(python, [spec.transform, original, path], {stdio:'inherit', windowsHide:true});
+}
+
 async function prepare() {
   // Restrict the official 701 MB release to the contiguous CUnet entries needed.
   let chunk;
   for (const [name, spec] of Object.entries(sources)) {
     const path = cache + name, archive = !spec.source;
     if (archive) Object.assign(spec, {source:waifu, member:'onnx_models/cunet/art/'+name});
-    if (!fs.existsSync(path) && download) {
+    if (!fs.existsSync(path) && download && spec.transform) {
+      await convertBiRefNet(path, spec);
+    } else if (!fs.existsSync(path) && download) {
       let bytes;
       if (name.startsWith('photo-')) {
         const [offset,compressed] = photo[name.slice(6)];
@@ -117,10 +137,13 @@ const bundleWorker = async path => (await build({
 })).outputFiles[0].contents;
 const worker = await bundleWorker('vision/worker.mjs');
 const photoWorker = await bundleWorker('vision/photo-worker.mjs');
+const birefWorker = await bundleWorker('vision/biref-worker.mjs');
 const wasm = read('node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm');
 assert.equal(sha(wasm), '4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d');
 const notices = {
   ...JSON.parse(read('model-notices/origins.json')), ...JSON.parse(read('model-notices/sources.json')),
+  'BiRefNet-MIT.txt':{sha256:'92a7089e0915fc32bc40067560b398f1e6a7a5958abd7d04eda393629a5acefb',
+    source:'https://raw.githubusercontent.com/ZhengPeng7/BiRefNet/2713d1293ce8a923d5878f1f30177b78770bf24c/LICENSE'},
   'PaddleSeg-Apache-2.0.txt':{sha256:'c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4',
     source:'https://raw.githubusercontent.com/PaddlePaddle/PaddleSeg/3c4db66de1d9d59d0628ed87590b6308a2f4aa2a/LICENSE'},
   'ppmatting-Apache-2.0.txt':{sha256:'c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4',
@@ -133,7 +156,8 @@ const notices = {
 const catalog = [];
 for (const {weights, ...entry} of packs) {
   const frozen = legacy[entry.id];
-  const version = frozen ? '1.3.0' : '1.4.0';
+  const version = frozen?.version || '1.5.0';
+  const original = version === '1.3.0';
   const archive = 'Model4Agent-'+entry.id+'-'+version+'.zip';
   const zip = new JSZip(), entries = {}, regions = {};
   const add = (name, bytes, spec = {}) => {
@@ -143,19 +167,23 @@ for (const {weights, ...entry} of packs) {
     entries[name] = {...spec, sha256, bytes:bytes.length};
   };
   const payloads = ['worker.js', 'runtime.wasm', ...weights];
-  add('worker.js', frozen ? worker : photoWorker);
+  add('worker.js', original ? worker : frozen ? photoWorker : birefWorker);
   add('runtime.wasm', wasm, {source:'https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.31.1.tgz'});
   for (const name of weights) add(name, read(cache+name), sources[name]);
-  const noticeText = read(frozen ? 'vision/NOTICES-1.3.md' : 'vision/NOTICES.md');
+  const noticeText = read(frozen ? 'vision/NOTICES-'+version.slice(0,-2)+'.md' : 'vision/NOTICES.md');
   for (const header of ['## 繁體中文','## English']) assert.ok(noticeText.includes(header));
-  if (!frozen) {
+  if (!original) {
     const [zh,en] = noticeText.toString().split('## English');
-    for (const term of ['PP-MattingV2','PP-Matting','Swin-UNet Photo','ppmatting_v1.onnx','ppmatting_v2.onnx','swin_unet/photo','nunif-MIT.txt','Apache-2.0']) {
+    const required = ['PP-MattingV2','PP-Matting','Swin-UNet Photo','ppmatting_v1.onnx','ppmatting_v2.onnx','swin_unet/photo','nunif-MIT.txt','Apache-2.0'];
+    if (!frozen) required.push(entry.name,'BiRefNet-MIT.txt',weights[0],'model_fp16.onnx',
+      sources[weights[0]].transform,sources[weights[0]].sha256);
+    for (const term of required) {
       assert.ok(zh.includes(term) && en.includes(term),'Missing bilingual notice: '+term);
     }
   }
   add('NOTICES.md', noticeText);
-  if (!frozen) for (const name of ['PaddleSeg-Apache-2.0.txt','ppmatting-Apache-2.0.txt']) {
+  if (!frozen) add('licenses/BiRefNet-MIT.txt', read('vision/licenses/BiRefNet-MIT.txt'), notices['BiRefNet-MIT.txt']);
+  if (!original) for (const name of ['PaddleSeg-Apache-2.0.txt','ppmatting-Apache-2.0.txt']) {
     add('licenses/'+name,read('vision/licenses/'+name),notices[name]);
   }
   for (const name of ['nunif-MIT.txt','rembg-MIT.txt']) add('licenses/'+name, read('vision/licenses/'+name), notices[name]);
@@ -181,7 +209,7 @@ for (const {weights, ...entry} of packs) {
     if (payloads.includes(name)) regions[name] = [start,pos];
   }
   const sha256 = sha(bytes);
-  if (frozen) assert.equal(sha256,frozen,'Published 1.3.0 pack changed: '+entry.id);
+  if (frozen) assert.equal(sha256,frozen.sha256,'Published '+version+' pack changed: '+entry.id);
   const path = dest + archive;
   if (check) {
     assert.equal(sha(read(path)), sha256);

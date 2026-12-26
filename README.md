@@ -4,13 +4,17 @@
 
 在瀏覽器本機選用影像處理、文件問答、語意向量和重排模型。主程式是純靜態網頁，解壓後直接開啟 index.html。推論在本機執行，無須伺服器、Node.js、帳號或 API 金鑰。使用者輸入與模型不寫入瀏覽器資料庫。
 
+## 1.5.0 物件去背
+
+在「影像 AI」選「物件去背」。預設 U²-NetP 適合手機或批次處理。遇到複雜輪廓，可選 BiRefNet Lite 512 省記憶體版，再按「下載 ZIP」。這款模型以 512 × 512 推論，將遮罩還原到輸入尺寸，保留已透明的區域。運算比 U²-NetP 慢，仍需數百 MiB 記憶體。請先試單張，記憶體不足時可改用 U²-NetP。切換後須載入對應的原始模型 ZIP。
+
 ## 1.4.1 文件四角偵測
 
-修正自動裁切切掉行尾文字的問題。偵測程式會沿各邊往外找紙張邊緣。若邊界外可能還有印刷文字，就回報找不到紙張，由使用端保留整張照片並提示。此修正只更新 engines/js/scan-detector.js，供 Pdf4Agent 匯入。模型、權重與模型包沿用原版本。1.4.1 目前只在 main 分支提供，最新發行檔仍為 1.4.0。
+修正自動裁切切掉行尾文字的問題。偵測程式會沿各邊往外找紙張邊緣。若邊界外可能還有印刷文字，就回報找不到紙張，由使用端保留整張照片並提示。此修正只更新 engines/js/scan-detector.js，供 Pdf4Agent 匯入。模型、權重與模型包沿用原版本。本次發行保留此修正。
 
-Corner detection no longer cuts off the ends of printed lines. It follows each side out to the paper edge and reports no paper when print may lie beyond a side, so the host keeps the whole photo and warns. Only engines/js/scan-detector.js changes. Models and packs are unchanged. Version 1.4.1 is available on the main branch. The latest release remains 1.4.0.
+Corner detection no longer cuts off the ends of printed lines. It follows each side out to the paper edge and reports no paper when print may lie beyond a side, so the host keeps the whole photo and warns. Only engines/js/scan-detector.js changes. Models and packs are unchanged. This fix is included in the current release.
 
-## 1.4.0 影像 AI
+## 影像 AI 與離線模型包
 
 由 Model4Agent 維護影像模型清單、推論程式與載入面板。主程式不含權重。在「影像 AI」先選用途，再從模型選單選擇型號。若只有一款，直接下載該 ZIP。需要多款時，分別下載各自的 ZIP，保持壓縮狀態。回到此頁按「載入模型 ZIP」核對與載入，再按「選圖試跑」。模型中心會將輸入縮至長邊最多 256 px，方便先在手機上確認相容性。敏感模式隱藏下載連結。
 
@@ -20,16 +24,17 @@ Corner detection no longer cuts off the ends of printed lines. It follows each s
 | PP-MattingV2 | 人像去背，優先考量速度 | [48.8 MiB](https://github.com/forself/Model4Agent/releases/download/v1.4.0/Model4Agent-ppmatting-v2-1.4.0.zip) | Apache-2.0 |
 | PP-Matting | 人像去背，優先考量邊緣細節 | [108.5 MiB](https://github.com/forself/Model4Agent/releases/download/v1.4.0/Model4Agent-ppmatting-1.4.0.zip) | Apache-2.0 |
 | U²-NetP | 一般物件去背 | [19.0 MiB](https://github.com/forself/Model4Agent/releases/download/v1.3.0/Model4Agent-u2netp-1.3.0.zip) | Apache-2.0 |
+| BiRefNet Lite 512 | 精細物件去背，省記憶體版 | [104.5 MiB](https://github.com/forself/Model4Agent/releases/download/v1.5.0/Model4Agent-birefnet-lite-512-1.5.0.zip) | MIT |
 | waifu2x CUnet | 插畫 2×、兩次 2× 放大與三級降噪 | [34.4 MiB](https://github.com/forself/Model4Agent/releases/download/v1.3.0/Model4Agent-waifu2x-1.3.0.zip) | MIT |
 | Swin-UNet Photo | 照片原生 2×、4× 放大與三級降噪 | [104.8 MiB](https://github.com/forself/Model4Agent/releases/download/v1.4.0/Model4Agent-swin-photo-1.4.0.zip) | MIT |
 
 [Image4Agent](https://bricks4agent.japaneast.cloudapp.azure.com/Image4Agent/) 的「去背換底」及「放大與降噪」可載入相同 ZIP。每個分頁獨立選檔，影像全程在本機處理。切換檔案或取消運算會卸載先前的影像模型。選錯檔案時請重新選檔，不要自行修改或重新壓縮 ZIP。
 
-每包包含單執行緒 WebAssembly SIMD 推論引擎、授權原文與[中英文通知](vision/NOTICES.md)。舊版 1.3.0 的三個原始 ZIP 可直接沿用。waifu2x CUnet 適合插畫，4 倍放大由兩次 2 倍推論完成。Swin-UNet Photo 使用獨立照片權重及原生 4 倍模型。下載量與記憶體需求不同，手機請先試較輕量的包。去背可能漏掉配件，放大或降噪可能改變文字和紋理，請核對結果。權重使用條件不延伸至訓練資料或使用者的圖片。
+每包包含單執行緒 WebAssembly SIMD 推論引擎、授權原文與[中英文通知](vision/NOTICES.md)。1.3.0 和 1.4.0 的六個原始 ZIP 均可直接沿用。waifu2x CUnet 適合插畫，4 倍放大由兩次 2 倍推論完成。Swin-UNet Photo 使用獨立照片權重及原生 4 倍模型。下載量與記憶體需求不同，手機請先試較輕量的包。去背可能漏掉配件，放大或降噪可能改變文字和紋理，請核對結果。權重使用條件不延伸至訓練資料或使用者的圖片。
 
 ### Image models for offline use
 
-Choose a task and model. The original three v1.3.0 ZIPs still work. PP-MattingV2 prioritizes speed, PP-Matting targets finer portrait edges, and Swin-UNet Photo offers native 2× and 4× enlargement plus three denoising levels. Download only the ZIP you need and keep it intact. In the image section of Model4Agent or Image4Agent, select the local ZIP to validate its SHA-256 and start a browser worker. Each tab opens its own file. No model or photo is uploaded or stored. The controller supports portrait and object segmentation, tiled enlargement and denoising. For details see the [API and rebuild instructions](vision/README.md) and [license notices](vision/NOTICES.md).
+Choose a task and model. All six v1.3.0 and v1.4.0 ZIPs still work. Under object removal, U²-NetP remains the lightweight default. For fine contours choose the optional memory-efficient BiRefNet Lite 512 and load its intact ZIP. It takes longer than U²-NetP and still needs several hundred MiB of memory. Try one picture first. PP-MattingV2 prioritizes speed, PP-Matting targets finer portrait edges, and Swin-UNet Photo offers native 2× and 4× enlargement plus three denoising levels. Download only the ZIP you need and keep it intact. In the image section of Model4Agent or Image4Agent, select the local ZIP to validate its SHA-256 and start a browser worker. Each tab opens its own file. No model or photo is uploaded or stored. The controller supports portrait and object segmentation, tiled enlargement and denoising. For details see the [API and rebuild instructions](vision/README.md) and [license notices](vision/NOTICES.md).
 
 ## 1.2.1 啟動與載入
 

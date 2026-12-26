@@ -16,7 +16,7 @@ if (!site.pathname.endsWith('/') && !site.pathname.endsWith('.html')) site.pathn
 const local = site.protocol === 'file:';
 const widths = arg('--width') ? [Number(arg('--width'))] : [1366, 768, 390];
 const packs = Model4AgentVision.catalog;
-assert.deepEqual(packs.map(p=>p.id).sort(),['modnet','ppmatting','ppmatting-v2','swin-photo','u2netp','waifu2x']);
+assert.deepEqual(packs.map(p=>p.id).sort(),['birefnet-lite-512','modnet','ppmatting','ppmatting-v2','swin-photo','u2netp','waifu2x']);
 const packPath = m => resolve(arg('--packs-dir','dist/vision'), m.archive);
 for (const pack of packs) {
   const bytes = await readFile(packPath(pack));
@@ -99,6 +99,7 @@ async function run(browser, width) {
       assert.ok((await $('#vpModel .dropdown__selector').textContent()).includes(pack.name));
     }
     assert.equal(await $('.vp').getAttribute('data-selected-id'),pack.id);
+    if(pack.id==='birefnet-lite-512')assert.match(await $('#vpHint').textContent(),/省記憶體.*U²-NetP/);
     assert.match(await $('#vpHint').textContent(),/[\u4e00-\u9fff]/);
     assert.ok((await $('.vp-size').textContent()).includes((pack.bytes/1048576).toFixed(1)+' MiB'));
     assert.ok((await $('.vp-size').textContent()).includes(pack.license));
@@ -162,6 +163,9 @@ async function run(browser, width) {
   try {
     await page.goto(site.href);
     await ready(false);
+    await click('#vp-object');
+    assert.equal(await $('.vp').getAttribute('data-selected-id'),'u2netp');
+    assert.ok((await $('#vpHint').textContent()).includes('快速'));
     await click('.vp-details summary');
     await shot('catalog');
     await click('.vp-details summary');
@@ -194,7 +198,7 @@ async function run(browser, width) {
         assert.ok(await $('#visionPreview').isHidden());
         assert.equal(await $('.vp').getAttribute('data-active-id'),pack.id);
         assert.equal(await page.evaluate(()=>Model4AgentVision.current?.id),pack.id);
-        await click('#vp-object');
+        await click(pack.kind==='object'?'#vp-portrait':'#vp-object');
         await click('#vp-'+pack.kind);
         assert.equal(await $('.vp').getAttribute('data-selected-id'),alternate.id);
         await choose(pack);
@@ -202,7 +206,7 @@ async function run(browser, width) {
         assert.ok(await $('#visionPreview').isHidden());
         report.checks.push(pack.id+' switched safely within the same category');
       }
-      if (pack.kind==='enhance') {
+      if (pack.kind==='enhance'||pack.id==='birefnet-lite-512') {
         await selectFile('#trialPicture','#visionTrial input[type=file]',picture);
         await $('#vpStop').waitFor({state:'visible'});
         await click('#vpStop');
@@ -220,7 +224,7 @@ async function run(browser, width) {
     await ready(true);
     assert.ok(await $('#external').isHidden());
     assert.match(await $('#visionHost small').textContent(),/敏感/);
-    const pack=packs.find(item=>item.kind==='object');
+    const pack=packs.find(item=>item.id==='birefnet-lite-512');
     await trial(pack,await load(pack,true),true);
     await unload();
     report.checks.push('Sensitive mode excluded download links and ran a local ZIP');

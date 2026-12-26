@@ -173,6 +173,30 @@
         109457774
       ]
     }
+  },
+  {
+    "id": "birefnet-lite-512",
+    "kind": "object",
+    "name": "BiRefNet Lite 512",
+    "license": "MIT",
+    "archive": "Model4Agent-birefnet-lite-512-1.5.0.zip",
+    "url": "https://github.com/forself/Model4Agent/releases/download/v1.5.0/Model4Agent-birefnet-lite-512-1.5.0.zip",
+    "bytes": 109592836,
+    "sha256": "523a4427073a2b5f07469c46e8c4c095f283d92d9f537b93499609e90ad71719",
+    "regions": {
+      "worker.js": [
+        39,
+        78446
+      ],
+      "runtime.wasm": [
+        78488,
+        14927340
+      ],
+      "birefnet-lite-512.onnx": [
+        14927392,
+        109130403
+      ]
+    }
   }
 ]/* END PACKS */;
   const catalog = Object.freeze(pins.map(({regions, ...entry}) => Object.freeze(entry)));

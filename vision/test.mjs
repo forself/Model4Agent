@@ -108,7 +108,24 @@ try {
           onProgress:p=>{if(p>=5) controller.abort();}
         }).then(()=>{throw Error('Cancellation ignored');},e=>assert(e.name==='AbortError', 'Unexpected cancellation'));
         assert(!v.current, 'Cancelled worker still active');
-      } else await check(229,275,'remove');
+      } else {
+        await check(229,275,'remove');
+        if (loaded.id === 'birefnet-lite-512') {
+          // Single-pixel axis, repeated use and preservation of existing alpha.
+          const strip = fixture(1,17);
+          for (let y=0; y<strip.height; ++y) strip.data[4*y+3] = y*15;
+          const result = await v.run(strip,{task:'remove'});
+          assert(result.width===1 && result.height===17, 'Unexpected strip geometry');
+          assert(result.data.every((n,i)=>i%4===3 ? n<=strip.data[i] : n===strip.data[i]),
+            'Alpha or RGB invariant failed');
+          const controller = new AbortController();
+          await v.run(fixture(65,39),{task:'remove',signal:controller.signal,
+            onProgress:p=>{if (p>=15) controller.abort();}
+          }).then(()=>{throw Error('Cancellation ignored');},e=>assert(e.name==='AbortError','Unexpected cancellation'));
+          assert(!v.current,'Cancelled worker still active');
+          timings.stripAndCancel = true;
+        }
+      }
       return timings;
     }, entry);
     console.log(JSON.stringify(result));

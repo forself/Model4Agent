@@ -4,6 +4,21 @@
 
 在瀏覽器本機選用影像處理、文件問答、語意向量和重排模型。主程式是純靜態網頁，解壓後直接開啟 index.html。推論在本機執行，無須伺服器、Node.js、帳號或 API 金鑰。使用者輸入與模型不寫入瀏覽器資料庫。
 
+## 1.7.2 模型載入與錯誤診斷
+
+網站讀取加速檔與文件引擎時，短暫載入錯誤可在等候 350 毫秒後重試一次。網址、來源和原有完整性要求都不變。直接開啟 index.html 使用本機檔案，無須網路服務。離線使用前請先備妥選配的原始 ZIP。更換運算裝置後，重新載入模型讓選擇生效。
+
+| 類別 | 可確認的階段 | 無法繼續時 |
+|---|---|---|
+| Qwen 0.5B、1.5B、MiniLM、mMARCO | 加速檔、裝置、執行緒、模型初始化、GPU 派工與推論 | 使用已驗證模型在 CPU 重試，清除未完成的回答 |
+| 七款影像模型 | 加速資源取得與校驗、WebGPU 初始化、處理階段 | 使用原始圖片在 CPU 重算 |
+| OCR、掃描和翻譯 | 共用引擎、工作執行緒、模型與加速資源 | 可使用 CPU 的運算會回退，缺少必要的主程式或模型會提示錯誤 |
+| Ollama、LM Studio | 使用者主動讀取本機模型清單 | 暫時性網路或 502、503、504 錯誤重試一次 |
+
+診斷為固定代碼。Model4Agent.backend(kind) 顯示實際後端、reason、選用的 detail 與 resourceRetried。可從瀏覽器主控台使用 Model4Agent.backend('llm') 查看。取消和卸載不觸發後續重試。持續出錯請核對離線包是否完整，或重新整理網站後載入原始模型。外部服務的問答與商用 API 請求不自動重送，不自動切換服務，敏感模式維持禁止外傳。
+
+Online accelerator and document resource loading can retry once after 350 ms with the same origin and integrity requirements. The shared runtime reports bounded stage codes for local inference and falls back to CPU when possible. Only explicit, read-only local model discovery can retry transient connection failures. No chat, cloud prompt or document submission is replayed.
+
 ## 1.7.1 首次載入與回退
 
 線上選擇 WebGPU 時，若瀏覽器回報加速指令碼載入失敗，等候 350 毫秒後僅向同一個網址重試一次，兩次使用相同的 SRI 指紋。載入時間與 GPU 初始化預算分開。缺少 GPU、驗證解壓後的內容失敗、執行失敗或超時會在本機切回 CPU。取消或卸載會阻止後續重試。file:// 模式只使用本機檔案，原有模型 ZIP 仍相容。
@@ -14,7 +29,7 @@ The same-origin script is retried once after an HTTP(S) script load error, with 
 
 ## 文件模型的運算裝置
 
-Model4Agent、Knowledge4Agent 1.5.1 和 Pdf4Agent 1.32.1 共用本機推論引擎。開啟 index.html，在載入 ZIP 前選擇「自動選擇運算裝置」、「優先使用 WebGPU」或「只使用 CPU」。選項於下次載入套用，已載入清單會顯示實際裝置。沿用原版模型 ZIP，無須重新下載。以檔案開啟時請解壓完整主程式並保留相鄰檔案。線上使用 HTTPS 或 localhost。
+Model4Agent、Knowledge4Agent 1.5.2 和 Pdf4Agent 1.32.2 共用本機推論引擎。開啟 index.html，在載入 ZIP 前選擇「自動選擇運算裝置」、「優先使用 WebGPU」或「只使用 CPU」。選項於下次載入套用，已載入清單會顯示實際裝置。沿用原版模型 ZIP，無須重新下載。以檔案開啟時請解壓完整主程式並保留相鄰檔案。線上使用 HTTPS 或 localhost。
 
 | 工作 | 自動模式 | 原因 |
 | --- | --- | --- |

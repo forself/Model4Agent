@@ -24,6 +24,7 @@ for(const [name,keys] of [
   assert(sections[0].includes('## 繁體中文'));
   for(const section of sections)for(const phrase of keys)assert(section.includes(phrase),name+' missing '+phrase);
 }
+execFileSync(process.execPath,['scripts/image-catalog.mjs','--check'],{stdio:'inherit'});
 execFileSync(process.execPath,['scripts/build-startup.mjs','--check'],{stdio:'inherit'});
 for(const file of ['tests/engines.mjs','tests/retrieval.mjs'])execFileSync(process.execPath,[file],{stdio:'inherit'});
 for(const file of ['vision-panel.js','vision/vision.js','vision/photo-worker.mjs','vision/biref-worker.mjs','connection.js','bridge.js','providers.js','relay.mjs','panel.js','catalog.js','app.js','manager.js'])execFileSync(process.execPath,['--check',file]);

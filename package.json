@@ -1,6 +1,6 @@
 {
   "name": "model4agent",
-  "version": "1.7.2",
+  "version": "1.8.0",
   "private": true,
   "modelPackVersion": "1.0.0",
   "type": "module",
@@ -11,7 +11,7 @@
     "vendor:ui": "node scripts/build-ui.mjs",
     "build:packs": "node scripts/build-packs.mjs",
     "verify": "node scripts/verify.mjs",
-    "build:startup": "node scripts/build-startup.mjs",
+    "build:startup": "node scripts/image-catalog.mjs && node scripts/build-startup.mjs",
     "build:vision": "node vision/build.mjs --download",
     "test:vision": "npm run test:gpu && node vision/build.mjs --check && node vision/test.mjs chrome && node vision/test.mjs msedge && node tests/vision-ui.mjs",
     "test:startup": "node tests/startup.mjs",
@@ -28,7 +28,8 @@
     "build:text-gpu": "node scripts/build-text-gpu.mjs",
     "test:text-gpu": "node scripts/build-text-gpu.mjs --check && node tests/text-gpu.mjs",
     "build:document-gpu": "node engines/gpu/build.mjs",
-    "test:document-gpu": "node engines/gpu/build.mjs --check && node engines/gpu/test.mjs"
+    "test:document-gpu": "node engines/gpu/build.mjs --check && node engines/gpu/test.mjs",
+    "test:catalog": "node tests/image-catalog.mjs"
   },
   "devDependencies": {
     "@wllama/wllama": "4.1.0",

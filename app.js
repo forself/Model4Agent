@@ -31,6 +31,35 @@
   if(!privateSession)mount('privacy','BasicButton',{type:'custom',styleMode:'stylesheet',variant:'secondary',
     customLabel:'進入敏感模式',showIcon:false,onClick:()=>{location.hash='#private';}});
   else $('privacy').textContent='敏感模式 · 僅限本機';
+  const list=globalThis.Model4AgentImagePacks;
+  const catalog=$('pictureCatalog'),notice=$('pictureStatus');
+  const addNode=(parent,tag,txt='')=>{const el=document.createElement(tag);el.textContent=txt;parent.append(el);return el};
+  for(const pack of list){
+    const item=addNode(catalog,'article');
+    item.dataset.model=pack.id;
+    addNode(item,'h3',pack.label);
+    addNode(item,'p',pack.hint);
+    const size=pack.bytes<1048576?Math.ceil(pack.bytes/1024)+' KiB':(pack.bytes/1048576).toFixed(1)+' MiB';
+    const place=addNode(item,'div');place.id='pack-'+pack.id;
+    if(privateSession)place.textContent=pack.archive+' · '+size;
+    else mount(place.id,'Link',{text:'下載模型 · '+size,href:pack.url});
+    const info=addNode(item,'details');addNode(info,'summary','授權與檔案驗證');
+    addNode(info,'small',pack.license+' · '+pack.archive+' · SHA-256 '+pack.sha256);
+  }
+  const packFile=mount('pictureVerify','FileInput',{accept:'.zip',multiple:false,async onChange(files){
+    const file=files[0];packFile.clear();if(!file)return;
+    const record=list.find(m=>m.bytes===file.size);
+    if(!record){notice.textContent='檔案大小不符，請選擇上方五款模型的原始 ZIP。';return}
+    verify.setDisabled(true);notice.textContent='正在驗證 '+record.label+'…';
+    try{
+      const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+      const hash=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+      notice.textContent=hash===record.sha256?record.label+' · SHA-256 驗證通過，可於 Image4Agent 載入。':'檔案雜湊不符，請重新下載模型。';
+    }catch{notice.textContent='此瀏覽器無法完成驗證，請檢查可用記憶體。'}finally{verify.setDisabled(false)}
+  }});
+  packFile.element.id='picturePackFile';packFile.element.hidden=true;
+  const verify=mount('pictureVerify','BasicButton',{type:'custom',styleMode:'stylesheet',variant:'secondary',showIcon:false,customLabel:'驗證本機模型 ZIP',onClick:()=>packFile.element.click()});
+  if(!privateSession)mount('pictureVerify','Link',{text:'開啟 Image4Agent',href:'https://bricks4agent.japaneast.cloudapp.azure.com/Image4Agent/'});
   const input=(slot,id,maxLength)=>{
     const view=mount(slot,'TextArea',{rows:3,maxLength,sizing:'fixed',sizingToggle:false});
     view.textarea.id=id;

@@ -314,7 +314,7 @@
   }
   addEventListener('pagehide',()=>unload());
   globalThis.Model4Agent=Object.freeze({
-    version:'1.7.2',catalog,identify,active,backend,load,unload,generate,
+    version:'1.8.0',catalog,identify,active,backend,load,unload,generate,
     embed:(texts,options)=>semantic('embedding',texts,undefined,options),
     rank:(query,texts,options)=>semantic('reranker',texts,query,options),
     subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn);}

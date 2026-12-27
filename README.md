@@ -4,6 +4,16 @@
 
 在瀏覽器本機選用影像處理、文件問答、語意向量和重排模型。主程式是純靜態網頁，解壓後直接開啟 index.html。推論在本機執行，無須伺服器、Node.js、帳號或 API 金鑰。使用者輸入與模型不寫入瀏覽器資料庫。
 
+## 1.8.0 圖片編輯模型 / Image editor packs
+
+在「圖片辨識、翻譯與修補」選擇所需模型，保留 ZIP，使用「驗證本機模型 ZIP」比對 SHA-256。開啟 [Image4Agent](https://bricks4agent.japaneast.cloudapp.azure.com/Image4Agent/) 的「圖片 OCR」或「移除物件」並選擇同一份檔案。分頁之間不會自動傳送圖片和模型。離線使用前，請將應用程式與模型下載到本機，僅解壓應用程式。
+
+- [印刷文字辨識](https://github.com/forself/Model4Agent/releases/download/v1.8.0/Model4Agent-Tesseract.zip) 使用 Tesseract，在 CPU 執行繁中、英文或日文辨識。
+- [智慧修補](https://github.com/forself/Model4Agent/releases/download/v1.8.0/Model4Agent-inpaint-1.8.0.zip) 使用自製合成樣本訓練的小型模型，依遮罩和周邊紋理修補。可選 WebGPU 或 CPU。無法重建真實遮擋內容，較大物件或複雜背景可能有接縫。
+- PP-OCRv6、GLM-OCR、翻譯沿用 [既有版本與驗證值](engines/registry.json)。GLM 需要較多記憶體，低效能裝置上建議先試 PP。敏感模式只接受本機檔案。
+
+The image catalog lists the shared print OCR, handwriting, translation and inpainting packages. Select an intact ZIP to check its digest, then open the same file in Image4Agent. No user image is sent to the catalog. Keep the original notices and source files for redistribution. See [image bridge notices](image-docs/NOTICES.en.md) and [inpainting notices](inpaint/NOTICES.md).
+
 ## 1.7.2 模型載入與錯誤診斷
 
 網站讀取加速檔與文件引擎時，短暫載入錯誤可在等候 350 毫秒後重試一次。網址、來源和原有完整性要求都不變。直接開啟 index.html 使用本機檔案，無須網路服務。離線使用前請先備妥選配的原始 ZIP。更換運算裝置後，重新載入模型讓選擇生效。

@@ -57,6 +57,13 @@
       <div id="visionTrial" class="vp-actions"></div>
       <canvas id="visionPreview" hidden role="img" aria-label="影像試跑結果"></canvas>
     </section>
+    <section id="picturePacks" aria-labelledby="pictureTitle">
+      <h2 id="pictureTitle">圖片辨識、翻譯與修補</h2>
+      <p>選取 Image4Agent 所需的模型包。保留原始 ZIP，無須解壓。可先在這裡驗證檔案，再到圖片工具箱選擇對應的 ZIP。</p>
+      <div id="pictureCatalog"></div>
+      <div class="bar" id="pictureVerify"></div>
+      <p role="status" id="pictureStatus"></p>
+    </section>
     <section id="guide" aria-labelledby="guideTitle">
       <h2 id="guideTitle">如何離線使用</h2>
       <p>預設在瀏覽器執行。若要搭配 Ollama、LM Studio 或商用模型，請看<a href="CONNECT.md" target="_blank" rel="noreferrer">連線與配對說明</a>。每次送出前都會顯示完整內容。</p>
@@ -71,7 +78,7 @@
   </main>
   <footer>
     <div class="wrap bar">
-      <span>Model4Agent 1.7.2</span>
+      <span>Model4Agent 1.8.0</span>
       <nav id="external" aria-label="專案資源" hidden>
         <a href="https://github.com/forself/Model4Agent/releases/latest/download/Model4Agent.zip" rel="noreferrer">下載主程式</a>
         <a href="https://github.com/forself/Model4Agent" rel="noreferrer">GitHub</a>

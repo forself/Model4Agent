@@ -34,6 +34,8 @@ await ctx.route(/^https?:/,route=>{
     }
     if(verb==='GET'){
       report.lists++;
+      if(expected.dropOnce){expected.dropOnce=false;return route.abort('connectionreset')}
+      if(expected.refuse)return route.fulfill({status:503,headers,json:{error:'busy'}});
       const rows=[{name:'test-chat'}];
       return route.fulfill({status:200,headers,json:direct?{models:rows}:{models:['test-chat']}});
     }
@@ -110,6 +112,12 @@ try{
   const direct=await preview();await submit('/api/chat',direct);
   assert.equal(report.lists,2);
   checks('Direct localhost checks inventory, no pairing sent');
+  expected={dropOnce:true};
+  const requestList=async()=>{await click('#m4a-list');await p.waitForFunction(()=>!document.getElementById('m4a-list').disabled)};
+  await requestList();
+  assert.equal(report.lists,4);assert.equal(await ui('#m4a-model').inputValue(),'test-chat');
+  expected={refuse:true};await requestList();assert.equal(report.lists,6);
+  expected=null;checks('GET discovery retries once and stops after two transient failures');
   await select('route','relay');
   for(const id of ['ollama','lmstudio','openai','anthropic','gemini','deepseek']){
     if(id==='openai')await select('mode','cloud');

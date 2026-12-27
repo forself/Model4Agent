@@ -20,10 +20,10 @@ function telemetry(){
      return result;
    };
  }
- hook(self.GPU?.prototype,'requestAdapter',p=>p.then(a=>{if(a){stats.adapter++;stats.f16=a.features.has('shader-f16');stats.software=!!a.info?.isFallbackAdapter;update();}},()=>{}));
+ hook(self.GPU?.prototype,'requestAdapter',p=>p.then(a=>{if(a){stats.adapter++;stats.f16=a.features.has('shader-f16');stats.software=!!a.info?.isFallbackAdapter;}else stats.noAdapter=true;update();},()=>{stats.noAdapter=true;update()}));
  hook(self.GPUAdapter?.prototype,'requestDevice',p=>p.then(d=>{
    stats.device++;update();
-   d.addEventListener('uncapturederror',()=>{stats.failed=true;update()});
+   d.addEventListener('uncapturederror',()=>{stats.validation=true;update()});
    d.lost.then(()=>{stats.lost=true;update()});
  },()=>{stats.failed=true;update()}));
  for(const key of ['dispatchWorkgroups','dispatchWorkgroupsIndirect'])hook(self.GPUComputePassEncoder?.prototype,key,()=>{stats.dispatch++;});
@@ -40,10 +40,13 @@ function adapter(){
      if(!e.data?.m4aWebGPU)return;
      e.stopImmediatePropagation();
      stats=e.data.m4aWebGPU;
-     if(stats.failed||stats.lost)fail('webgpu-device');
-     if(stats.adapter&&(!stats.f16||stats.software))fail('webgpu-unsupported');
+     if(stats.noAdapter)fail('gpu-adapter');
+     if(stats.failed)fail('gpu-device');
+     if(stats.lost)fail('gpu-lost');
+     if(stats.validation)fail('gpu-validation');
+     if(stats.adapter&&(!stats.f16||stats.software))fail('unsupported');
     },true);
-    this.addEventListener('error',()=>fail('webgpu-worker'));
+    this.addEventListener('error',()=>fail('gpu-worker'));
   }
  };
  function fail(reason){
@@ -52,9 +55,10 @@ function adapter(){
  }
  self.postMessage=(m,...rest)=>{
   if(failed)return;
-  if(m.type==='ready'&&stats.device===0)return fail('webgpu-unavailable');
+  if(m.type==='error')return fail(m.phase==='load'?'gpu-session':'gpu-run');
+  if(m.type==='ready'&&stats.device===0)return fail('gpu-device');
   if(m.type==='done'||m.type==='ready'){
-    if(stats.dispatch<=lastDispatch||stats.submit<=lastSubmit)return fail('webgpu-no-dispatch');
+    if(stats.dispatch<=lastDispatch||stats.submit<=lastSubmit)return fail('gpu-no-dispatch');
     lastDispatch=stats.dispatch;
     lastSubmit=stats.submit;
   }

@@ -18,9 +18,11 @@ import '../vision/vision.js';
 const flag={type:'boolean'},str={type:'string'};
 const {values:o}=parseArgs({options:{
   app:str,root:str,url:str,serve:flag,browser:str,width:str,parallel:flag,full:flag,
-  'cpu-device':flag,'require-gpu':flag,'packs-dir':str,only:str,label:str
+  'use-adapter-luid':str,mode:str,'cpu-device':flag,'require-gpu':flag,'packs-dir':str,only:str,label:str
 }});
 const project=fileURLToPath(new URL('../',import.meta.url));
+const mode=o.mode||'auto';
+assert(['auto','gpu'].includes(mode));
 const image=o.app==='image',cpu=!!o['cpu-device'],strict=!!o['require-gpu'];
 const channel=o.browser||'chrome';
 assert(image||o.app==='model','Specify --app image or --app model');
@@ -95,10 +97,10 @@ async function sample({canvas,extra}){
 async function exercise(browser,width){
   const touch=width<1000,height=width>=1000?900:width>=700?1024:844;
   const label=o.label||(!offline?site.host.replaceAll(':','-'):'offline');
-  const dir=resolve(project,'output/gpu-release',[o.app,label,channel,width,cpu?'cpu':'auto',o.full?'full':'quick'].join('-'));
+  const dir=resolve(project,'output/gpu-release',[o.app,label,channel,width,cpu?'cpu':mode,o.full?'full':'quick'].join('-'));
   await mkdir(dir,{recursive:true});
   const report={site:offline?'file://index.html':site.href,app:o.app,channel,version:browser.version(),offline,
-    width,height,touch,cpu,strict,full:!!o.full,files:[],runs:[],errors:[],passed:false};
+    width,height,touch,mode,cpu,strict,full:!!o.full,files:[],runs:[],errors:[],passed:false};
   const save=()=>writeFile(resolve(dir,'report.json'),JSON.stringify(report,null,2)+'\n');
   const context=await browser.newContext({viewport:{width,height},isMobile:touch,hasTouch:touch,offline,serviceWorkers:'block'});
   const page=await context.newPage();
@@ -146,7 +148,7 @@ async function exercise(browser,width){
       await click('#vpModel [data-value="'+pack.id+'"]');
     }
     assert.equal(await panel.getAttribute('data-selected-id'),pack.id);
-    assert.equal(await panel.getAttribute('data-mode'),'auto');
+    assert.equal(await panel.getAttribute('data-mode'),mode);
     assert.equal(await $('.vp-details code').textContent(),pack.sha256);
     assert.equal(await $('#vp-download-'+pack.id).getAttribute('href'),pack.url);
     const start=Date.now();
@@ -190,7 +192,7 @@ async function exercise(browser,width){
     const result=await page.evaluate(sample,{canvas:image?'#labCanvas':'#visionPreview',extra:extra?{png:input.base64,task}:null});
     const ms=Date.now()-start,ui=await meta();
     assert.equal(result.active,pack.id);
-    assert.equal(ui.mode,'auto');
+    assert.equal(ui.mode,mode);
     assert.equal(ui.activeId,pack.id);
     assert.equal(ui.progress,100);
     assert.equal(ui.error,'false');
@@ -207,7 +209,7 @@ async function exercise(browser,width){
       assert(result.fallback,'CPU auto selection requires a reason');
       if(strict||cpu)assert(['policy','unsupported'].includes(result.fallback),ui.status);
     }
-    if(strict)assert.equal(result.backend,pack.id==='modnet'?'cpu':'webgpu',ui.status);
+    if(strict)assert.equal(result.backend,mode==='auto'&&pack.id==='modnet'?'cpu':'webgpu',ui.status);
     if(cpu)assert.equal(result.backend,'cpu');
     assert.deepEqual([result.w,result.h],[input.w*scale,input.h*scale]);
     assert(result.hi>result.lo,'Flat RGB output');
@@ -249,7 +251,11 @@ async function exercise(browser,width){
         await $('#labRun:enabled').waitFor();
         await wait(()=>document.querySelector('#labCanvas').width>1);
       }
-      assert.equal(await panel.getAttribute('data-mode'),'auto');
+      if(mode==='gpu'&&(await panel.getAttribute('data-mode'))!=='gpu'){
+        await click('#vpBackend .dropdown__selector');
+        await click('#vpBackend [data-value="gpu"]');
+      }
+      assert.equal(await panel.getAttribute('data-mode'),mode);
       for(const id of ['vpModel','vpBackend'])assert.equal(await $('#'+id).getAttribute('data-bricks-mounted'),'Dropdown');
       for(const pack of selected){
         if(!report.runs.length)assert(!report.files.includes(accelerator));
@@ -292,7 +298,7 @@ async function exercise(browser,width){
   }
 }
 
-const browser=await chromium.launch({channel,args:cpu?['--disable-gpu']:[]});
+const browser=await chromium.launch({channel,args:cpu?['--disable-gpu']:o['use-adapter-luid']?['--use-adapter-luid='+o['use-adapter-luid']]:[]});
 let server;
 try{
   if(o.serve){

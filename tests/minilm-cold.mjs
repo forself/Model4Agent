@@ -1,5 +1,7 @@
 // Real first loads with a fresh browser context and verified Model4Agent-MiniLM.zip.
 // node tests/minilm-cold.mjs --root output/extracted-... [--url https://.../ --repeat 3]
+// --model minilm|mmarco|qwen-05|qwen-15, --fault-only for interrupted and tampered transfers.
+import '../catalog.js';
 import { chromium } from 'playwright';
 import { readFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -16,9 +18,11 @@ assert(Number.isInteger(repeat)&&repeat>=1);
 const digest=(b,enc='hex')=>createHash('sha256').update(b).digest(enc);
 const read=path=>readFileSync(resolve(root,path));
 const manifest=JSON.parse(read('manifest.json'));
-const asset='semantic-accelerator.js',pin='sha256-'+digest(read(asset),'base64');
+const id=arg('--model','minilm'),model=Model4AgentCatalog.find(m=>m.id===id);assert(model);
+const llm=model.kind==='llm',faultOnly=argv.includes('--fault-only');
+const asset=llm?'qwen-accelerator.js':'semantic-accelerator.js',pin='sha256-'+digest(read(asset),'base64');
 for(const path of ['startup.js',asset,'index.html','vendor/bricks.js'])assert.equal(digest(read(path)),manifest.entries[path]);
-const zip=resolve(arg('--pack','dist/Model4Agent-MiniLM.zip'));
+const zip=resolve(arg('--pack','dist/'+model.archive));
 const file=pathToFileURL(resolve(root,'index.html')).href,results=[];
 mkdirSync(out,{recursive:true});
 let calls=0,fault='';
@@ -31,7 +35,7 @@ const srv=createServer((req,res)=>{
   if(name===asset){
     calls++;
     if(fault==='disconnect'&&calls===1){
-      res.write(b.subarray(0,131072));setTimeout(()=>res.destroy(),50);return;
+      res.write(b.subarray(0,Math.min(131072,Math.floor(b.length/2))));setTimeout(()=>res.destroy(),50);return;
     }
     if(fault==='sri')b[b.length-1]^=1;
   }
@@ -61,25 +65,25 @@ async function trial(mode,width,iteration,failure=''){
     await p.goto(url,{waitUntil:'load'});
     await p.waitForSelector('#m4a-import');
     assert.equal(await p.evaluate(()=>Model4Agent.version),manifest.version);
-    await p.evaluate(()=>{
+    await p.evaluate(asset=>{
       window.pins=[];
       new MutationObserver(events=>{
         for(const event of events)for(const n of event.addedNodes)
-          if(n.tagName==='SCRIPT'&&n.src.endsWith('/semantic-accelerator.js'))window.pins.push(n.integrity);
+          if(n.tagName==='SCRIPT'&&n.src.endsWith('/'+asset))window.pins.push(n.integrity);
       }).observe(document.head,{childList:true});
-    });
+    },asset);
     const click=s=>width<1000?p.tap(s):p.click(s);
     await click('#m4a-compute .dropdown__selector');
     await click('.dropdown__menu:visible [data-value="gpu"]');
     const start=Date.now(),chooser=p.waitForEvent('filechooser');
     await click('#m4a-import');await (await chooser).setFiles(zip);
-    await p.waitForFunction(()=>Model4Agent.active('embedding')?.id==='minilm',undefined,{timeout:150000});
+    await p.waitForFunction(m=>Model4Agent.active(m.kind)?.id===m.id,model,{timeout:150000});
     const loadMs=Date.now()-start;
     await click('#run');
-    await p.waitForFunction(()=>document.querySelector('#result').textContent.startsWith('第 1 段'),undefined,{timeout:90000});
-    const state=await p.evaluate(()=>({device:Model4Agent.backend('embedding'),pins:window.pins,
-      overflow:document.documentElement.scrollWidth-innerWidth,bricks:document.querySelectorAll('button:not([data-bricks-mounted])').length}));
-    const row={mode,width,iteration,failure,loadMs,runMs:Date.now()-start-loadMs,...state,requests,workers,unexpected,errors};
+    await p.waitForFunction(isLLM=>{const text=document.querySelector('#result').textContent;return !document.querySelector('#run').disabled&&(isLLM?/七|7/.test(text):text.startsWith('第 1 段'))},llm,{timeout:90000});
+    const state=await p.evaluate(kind=>({device:Model4Agent.backend(kind),pins:window.pins,
+      overflow:document.documentElement.scrollWidth-innerWidth,bricks:document.querySelectorAll('button:not([data-bricks-mounted])').length}),model.kind);
+    const row={id,mode,width,iteration,failure,loadMs,runMs:Date.now()-start-loadMs,...state,requests,workers,unexpected,errors};
     results.push(row);
     assert.equal(state.device.backend,failure==='sri'?'cpu':'webgpu',JSON.stringify(row));
     assert.equal(state.device.reason,failure==='sri'?'gpu-resource':'');
@@ -101,6 +105,6 @@ try{
     await trial('http',1366,1,'disconnect');
     await trial('http',390,1,'sri');
   }
-  for(const mode of remote?['azure']:['file','http'])for(let i=1;i<=repeat;i++)
+  if(!faultOnly)for(const mode of remote?['azure']:['file','http'])for(let i=1;i<=repeat;i++)
     for(const width of [1366,768,390])await trial(mode,width,i);
 }finally{await browser.close();if(!remote)srv.close()}

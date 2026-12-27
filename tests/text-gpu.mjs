@@ -23,7 +23,7 @@ async function scenario(kind,backend,fault=''){
         const send=data=>this.onmessage({data});
         if(data.type==='load'){
           if(this.gpu&&fault==='init')return this.onerror();
-          if(this.gpu&&['gpu-device','gpu-session','gpu-validation','gpu-lost','unknown'].includes(fault))
+          if(this.gpu&&['gpu-device','gpu-session','gpu-validation','gpu-lost','gpu-adapter','gpu-worker','gpu-no-dispatch','unknown'].includes(fault))
             return send({type:'error',reason:fault});
           return send({type:'ready'});
         }
@@ -85,7 +85,7 @@ async function scenario(kind,backend,fault=''){
   const result=await response;
   if(llm)assert.equal(result,'correct');else assert.equal(result.flat()[0],1);
   const useGPU=backend!=='cpu'&&(llm||backend==='gpu')&&!['off','no-f16','software','missing','corrupt','offline'].includes(fault);
-  const retry=useGPU&&['run','init','invalid','gpu-device','gpu-session','gpu-validation','gpu-lost','unknown'].includes(fault);
+  const retry=useGPU&&['run','init','invalid','gpu-device','gpu-session','gpu-validation','gpu-lost','gpu-adapter','gpu-worker','gpu-no-dispatch','unknown'].includes(fault);
   assert.deepEqual(launched,useGPU?(retry?['gpu','cpu']:['gpu']):['cpu']);
   assert.equal(api.backend(kind).backend,launched.at(-1)==='gpu'?'webgpu':'cpu');
   const state=api.backend(kind);
@@ -112,6 +112,6 @@ for(const kind of ['llm','embedding','reranker']){
   console.log('PASS GPU modes, local integrity, retry, cancellation, unload',kind);
 }
 await scenario('llm','auto','no-f16');
-for(const fault of ['transient','offline','resource-cancel','gpu-device','gpu-session','gpu-lost','gpu-validation','unknown'])
-  await scenario('embedding','gpu',fault);
+for(const kind of ['llm','embedding','reranker'])for(const fault of ['transient','offline','resource-cancel','gpu-device','gpu-session','gpu-lost','gpu-validation','unknown'])
+  await scenario(kind,'gpu',fault);
 console.log('PASS pinned transient retry, file fallback, cancellation and sanitized stage codes');

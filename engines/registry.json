@@ -1,6 +1,7 @@
 {
   "engines": {
     "print-ocr": [
+      "js/document-resources.js",
       "js/ocr-runtime.js",
       "js/ocr-settings.js"
     ],

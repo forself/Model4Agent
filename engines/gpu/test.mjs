@@ -1,6 +1,7 @@
 // Model4Agent | MIT. Offline tests never fetch packs or persist input images.
 import {chromium} from 'playwright';
 import {build} from 'esbuild';
+import {resourceTest} from './resources.mjs';
 import {resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
@@ -15,6 +16,7 @@ async function open(){
   p.on('pageerror',e=>errors.push(e.message));
   p.on('request',r=>{if(/^https?:/.test(r.url()))network.push(r.url())});
   await p.goto(file('index.html'));
+  await p.addScriptTag({url:file('engines/js/document-resources.js')});
   await p.addScriptTag({url:file('engines/js/ocr-runtime.js')});
   return p;
 }
@@ -43,7 +45,8 @@ async function policy(){
         if(init)this.gpu=msg.gpu;
         if(fault==='hang'&&!init)return;
         let data=init?{type:'ready'}:{type:'result',lines:[{text:String(msg.rgba[0])}]};
-        if(this.gpu&&fault===msg.type)data={type:'error'};
+        if(this.gpu&&fault===msg.type)data={type:'error',reason:'private diagnostic must never escape'};
+        if(this.gpu&&init&&fault?.startsWith('gpu-'))data={type:'error',reason:fault};
         if(this.gpu&&fault==='invalid'&&!init)data={type:'result'};
         if(this.gpu&&fault==='limit'&&!init)data={type:'error',code:'glmLimit'};
         queueMicrotask(()=>this.dispatchEvent(new MessageEvent('message',{data})));
@@ -63,6 +66,12 @@ async function policy(){
           check(session.backend==='cpu' && states.at(-1)===(failure==='init'?'gpu-init':'gpu-run'),'failed retry');
           check((await session.recognize(pixels()))[0].text==='22','next page');
         }finally{session.close()}
+      }
+      for(const stage of ['gpu-adapter','gpu-device','gpu-session','gpu-lost','gpu-validation']){
+        fault=stage;
+        const s=await runtime('gpu').handwriting({mode,...opts});
+        check(s.backend==='cpu'&&states.at(-1)===stage,'missing stage '+stage);
+        s.close();
       }
       for(const [backend,hardware,reason] of [['cpu',true,'requested'],['gpu',false,'unavailable'],['auto',true,'hardware']]){
         fault=undefined;adapter=hardware;
@@ -159,6 +168,7 @@ async function real(){
 }
 try{
   await policy();
+  await resourceTest(browser);
   if(process.argv.includes('--packs'))await real();
   assert.deepEqual(network,[]);
   assert.deepEqual(errors,[]);

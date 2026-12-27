@@ -54,13 +54,31 @@ Pass `auto`, `cpu` or `gpu` as `backend`. Manual WebGPU retains local CPU fallba
 
 Hybrid translation requires hardware WebGPU and WebAssembly JSPI. Short sentences may run entirely on CPU. Each batch reports `from`, `to`, `backend`, `reason`, `requested` and cumulative `dispatch` for its direction. The English pivot has two stages. Unsupported or failed GPU operations use CPU. Cancellation and failed model pack verification stop processing. There is no cloud fallback.
 
+### 資源重試與診斷 / Loading and diagnostics
+
+啟動掃描前請載入 `js/document-resources.js`。翻譯及手掌偵測已匯入此模組。手寫辨識需要時會透過 `loadScript(path, signal)` 載入。提供自訂載入器時，由載入器負責該資源的完整性及重試。印刷 OCR 支援主程式提供的 `assets.prepareOne(name, signal)` 和 `assets.module(path, signal)`，仍相容既有的 `prepare(name)` 與 `url(path)`。
+
+HTTP(S) 的同源指令碼或工作執行緒載入失敗時，等待 350 毫秒後以相同網址與原有校驗條件重試一次。瀏覽器可能把連線問題及 SRI 阻擋都回報為載入錯誤。兩次都不接受校驗失敗的內容。工作執行緒回報載入成功後才傳入模型與頁面。直接開啟檔案、取消、逾時、模型包或解壓內容比對失敗都不重新下載。加速元件無法使用時，PP 改用已驗證模型包內的 CPU 引擎。兩種後端共用的必要資源無法載入時，該操作會停止。
+
+Load `js/document-resources.js` before using the scan APIs. Translation and palm detection import it directly. Handwriting loads it through `loadScript(path, signal)` on demand. A custom script loader owns verification and retries for its own requests. Print OCR accepts optional host methods `assets.prepareOne(name, signal)` and `assets.module(path, signal)` alongside `prepare(name)` and `url(path)`.
+
+HTTP(S) script and worker bootstrap errors allow one retry after 350 ms with the same local URL and existing integrity requirements. Browsers may report either a connection error or an SRI block through the same script error event. Both attempts enforce the pin. The worker confirms startup before receiving any model or document. Direct file access, cancellation, timeouts and failed archive or payload checks never trigger a download retry. PP can run on the verified CPU engine if its accelerator fails. An unavailable dependency shared by both backends stops the operation.
+
+| 回報 / Field | 說明 / Meaning |
+| --- | --- |
+| `resourceRetried: true` | 資源已重試一次，實際後端以 `backend` 為準。One additional resource request was attempted. Read `backend` for the actual processor. |
+| `gpu-origin`, `gpu-resource`, `gpu-integrity` | 來源不符、載入失敗、內容校驗失敗。Origin rejected, load failure or invalid payload. |
+| `gpu-adapter`, `gpu-device`, `gpu-session`, `gpu-worker` | 介面、裝置、推論引擎或工作執行緒初始化。Adapter, device, inference session or worker setup. |
+| `gpu-lost`, `gpu-validation`, `gpu-run`, `gpu-timeout` | 裝置中斷、裝置驗證、運算失敗或逾時。Device loss, validation, inference failure or timeout. |
+| `wasm-only` | 印刷 OCR 與掃描維持本機 CPU。Print OCR and scan inference run locally on CPU. |
+
 ### 開發與驗證 / Development and verification
 
 從 Model4Agent 根目錄執行。Run these commands from the Model4Agent root.
 
 - `node engines/gpu/build.mjs` 重建 PP 加速資源與 GLM 的 CPU 嵌入運算圖。Rebuild the PP accelerator and the GLM CPU embedding graph.
 - `node engines/gpu/build.mjs --check` 核對可重建內容。Check generated data and integrity pins.
-- `node engines/gpu/test.mjs` 驗證裝置選擇、取消與故障回退。Check routing, cancellation and fallback.
+- `node engines/gpu/test.mjs` 驗證裝置選擇、取消、故障回退，以及本機 HTTP 上的六種工作執行緒與資源重試。Check routing, cancellation, fallback, all six worker bootstraps and resource retries over loopback HTTP.
 - `node engines/gpu/test.mjs --packs` 使用原版離線模型 ZIP 做瀏覽器驗證。Use the original offline model packs in Chromium. Set `PDF4AGENT_PACKS` to the pack folder or use the default sibling `../Pdf4Agent/dist`.
 
 [文件模型授權通知 / Document engine notices](NOTICES.md)

@@ -1,0 +1,8 @@
+# Image4Agent document tools licensing
+
+The Model4Agent image bridge and the Pdf4Agent interface use MIT. Upstream licenses govern each runtime and model. Optional packs are distributed separately with their original notices and source instructions.
+
+- Printed recognition uses Tesseract.js, Tesseract.js-core and tessdata_fast under Apache-2.0 and the licenses of their native dependencies. The browser wrapper is bundled locally. The host assembles the verified core and loader into an isolated worker in memory. See `licenses/PRINT.en.md`, `licenses/ocr.json` and `licenses/vendor/licenses/ocr/`. The pack also carries the original notices.
+- PP-OCRv6 models use Apache-2.0. GLM-OCR and its ONNX conversion use MIT. We link the verified ORT loader and selected runtime from each original pack into one in-memory worker. The published model weights and packs remain unchanged. For ONNX Runtime Web and acceleration notices see `licenses/model-notices/` and `licenses/document-engines.md`.
+- Mozilla Firefox Translations and Bergamot v0.6.0 use MPL-2.0. Loader modifications remain under MPL-2.0. Full changes and build steps are available in `licenses/source/translation-worker.js`, `licenses/source/workers.js` and `licenses/source/build.mjs`. The translation pack includes the original loader at `runtime/bergamot-translator.js`, license texts and source in `licenses/translation/` and a font covered by SIL OFL 1.1. The full MPL-2.0 text also appears in `licenses/model-notices/ort-ThirdPartyNotices.txt`.
+- Keep these notices, license texts and applicable source materials and instructions with redistributed copies. See `sources.json` and [Model4Agent source](https://github.com/forself/Model4Agent/tree/v1.8.0/image-docs) for origins and build details.

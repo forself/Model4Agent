@@ -21,11 +21,24 @@
       gpuHint:'顯示卡加速可能增加記憶體用量，失敗時改用 CPU。切換模式會卸載模型並清除預覽。',
       fallback:{
         unsupported:'瀏覽器或裝置無法使用 WebGPU',
-        failed:'WebGPU 載入或運算失敗',
-        timeout:'WebGPU 等待逾時',
-        'device-lost':'與顯示卡的連線中斷',
+        'gpu-adapter':'無法查詢顯示卡',
+        'gpu-adapter-timeout':'查詢顯示卡逾時',
+        'gpu-origin':'加速器來源與網頁不同',
+        'gpu-resource':'無法載入本機加速器',
+        'gpu-resource-timeout':'載入加速器逾時',
+        'gpu-integrity':'加速器內容驗證失敗',
+        'gpu-worker':'無法啟動或連接背景運算程序',
+        'gpu-device':'無法建立顯示卡連線',
+        'gpu-lost':'與顯示卡的連線中斷',
+        'gpu-validation':'顯示卡運算驗證失敗',
+        'gpu-session':'無法在顯示卡上載入模型',
+        'gpu-init':'加速器初始化失敗',
+        'gpu-init-timeout':'加速器初始化逾時',
+        'gpu-timeout':'顯示卡推論逾時',
+        'gpu-run':'顯示卡推論失敗',
         policy:'自動模式為此模型選用 CPU'
       },
+      retried:'加速器已重試一次',
       use:{
         modnet:'輕量人像去背，適合自拍。帽子與手持物可能要手動修補。',
         'ppmatting-v2':'均衡型人像去背，兼顧速度與輪廓細節。建議先試這款。',
@@ -45,7 +58,7 @@
       'Vision worker failed':'推論失敗，請確認裝置支援 WebAssembly SIMD 並重新載入模型。',
       'Image too large':'圖片過大，請先縮小圖片。'
     };
-    const phases={verify:'核對檔案',init:'初始化',remove:'建立遮罩',upscale:'放大',denoise:'降噪',fallback:'改用 CPU',webgpu:'啟動 WebGPU'};
+    const phases={verify:'核對檔案',init:'初始化',remove:'建立遮罩',upscale:'放大',denoise:'降噪',fallback:'改用 CPU',webgpu:'啟動 WebGPU','resource-retry':'重新載入加速器'};
     function el(parent,tag,css,text){
       const item=document.createElement(tag);if(css)item.className=css;
       if(text)item.textContent=text;parent.append(item);return item;
@@ -129,9 +142,11 @@
       const backend=active&&api.backend||'';
       const why=backend==='cpu'&&mode!=='cpu'?api.fallback||'':'';
       root.dataset.mode=mode;root.dataset.backend=backend;root.dataset.fallback=why;
+      const retried=!!backend&&api.resourceRetried;
+      root.dataset.resourceRetried=String(retried);
       result.hidden=!backend;
       result.textContent=backend?[actual(),initTime&&t('loadedIn')+initTime,
-        inferTime&&t('ranIn')+inferTime,why&&t('fallback.'+why)].filter(Boolean).join(' · '):'';
+        inferTime&&t('ranIn')+inferTime,retried&&t('retried'),why&&t('fallback.'+why)].filter(Boolean).join(' · '):'';
     }
     function select(item){
       if(!item||destroyed||job||blocked)return;

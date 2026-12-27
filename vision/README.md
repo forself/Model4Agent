@@ -18,7 +18,21 @@ default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; conn
 - `backend:'gpu'` 優先使用硬體 WebGPU。部分運算仍會在 CPU 執行。初次載入需要解壓加速器及編譯著色器。若顯示卡不支援半精度，BiRefNet Lite 512 會在記憶體中展開為單精度，增加記憶體用量。
 - `backend:'cpu'` 只使用 ZIP 內的 WASM 引擎，略過顯示卡偵測與加速器載入。切換模式請重新載入模型。
 
-讀取 `backend` 可查看實際使用的 `webgpu` 或 `cpu`。`fallback` 會回報空字串、`policy`（依預設選擇 CPU）、`unsupported`（不支援）、`failed`（載入或推論失敗）、`timeout`（逾時）或 `device-lost`（裝置中斷）。推論失敗會重新啟動 CPU 引擎，用原始像素重試一次。取消或模型 ZIP 驗證失敗不會重試。若系統因記憶體不足直接關閉分頁，網頁就無法自動重試。低記憶體裝置建議選擇 CPU 或小模型。
+讀取 `backend` 查看實際的 `webgpu` 或 `cpu` 路徑。`fallback` 為空字串或下表中的原因碼。推論失敗會重新啟動 CPU 引擎，用原始像素重試一次。取消或模型 ZIP 驗證失敗不會重試。若系統因記憶體不足直接關閉分頁，網頁就無法自動重試。低記憶體裝置建議選擇 CPU 或小模型。
+
+同源 HTTP(S) 加速器腳本載入錯誤可能來自網路、HTTP、CSP 或 SRI，瀏覽器不會指明是哪一種。等待 350 毫秒後，程式以相同網址和相同 SRI 再試一次，仍受同一份 CSP 限制。若第二次也失敗，則使用已驗證模型包的 CPU 引擎。發出第二次請求時，`resourceRetried` 會變為 true。從本機檔案開啟、加速器內容驗證失敗、逾時、取消或卸載都不會再發出資源請求。載入成功後同一分頁可重用加速器。
+
+| fallback | 原因 / Reason |
+| --- | --- |
+| policy / unsupported | 自動模式選擇 CPU 或環境不支援 / CPU policy or unsupported hardware |
+| gpu-adapter / gpu-adapter-timeout | 查詢顯示卡失敗或逾時 / Adapter request or timeout |
+| gpu-origin | 加速器來源不符 / Origin mismatch |
+| gpu-resource / gpu-resource-timeout | 載入加速器失敗或逾時 / Script error or timeout |
+| gpu-integrity | 加速器解壓或雜湊驗證失敗 / Payload decoding or digest |
+| gpu-worker | 背景運算程序啟動或通訊失敗 / Worker startup or communication |
+| gpu-device / gpu-lost / gpu-validation | 顯示卡連線、裝置中斷、驗證 / Device request, lost device or validation |
+| gpu-session / gpu-init / gpu-init-timeout | 載入模型、引擎初始化或逾時 / Session, initialization or startup timeout |
+| gpu-run / gpu-timeout | 推論失敗或逾時 / Inference error or timeout |
 
 ## API
 
@@ -31,7 +45,7 @@ const operation = model.kind === 'enhance'
   ? {task:'upscale', scale:2}
   : {task:'remove'};
 const result = await vision.run(input, {...options, ...operation});
-console.log(vision.backend, vision.fallback);
+console.log(vision.backend, vision.fallback, vision.resourceRetried);
 canvas.width = result.width;
 canvas.height = result.height;
 context.putImageData(result, 0, 0);
@@ -42,7 +56,7 @@ vision.unload();
 - `object` 預設使用 U²-NetP（`u2netp`）。選擇 `birefnet-lite-512` 時，請另行載入其 ZIP。它採 512 × 512 分段推論與通道分拆，影像輸出尺寸維持原大小。較小裝置建議先用 U²-NetP。
 - `portrait` 與 `object` 可用 `task:'remove'`。只更新透明度，保留輸入 RGB 及原本透明區域，最多 3,200 萬像素。透明像素仍可能保存背景色彩，請勿當作永久遮隱工具。
 - `enhance` 可用 `task:'denoise', level:1`、2 或 3，或 `task:'upscale', scale:2`、4。預設等級與倍率各為 2。兩款模型都分塊處理，最多輸出 1,600 萬像素。大型影像可能需數分鐘，waifu2x CUnet 適合插畫，4 倍放大採連續兩次 2 倍推論。Swin-UNet Photo 使用照片權重並支援原生 4 倍放大。
-- 一次只執行一項操作。load 和 run 都可傳入 `{signal, onProgress}`。進度由 0 至 100，階段為 verify、webgpu、init、fallback、remove、upscale 或 denoise。取消時會終止 worker 並卸載模型，後續操作需重新選檔。原圖資料保持不變。
+- 一次只執行一項操作。load 和 run 都可傳入 `{signal, onProgress}`。進度由 0 至 100，階段為 verify、webgpu、resource-retry、init、fallback、remove、upscale 或 denoise。取消時會終止 worker 並卸載模型，後續操作需重新選檔。原圖資料保持不變。
 - 授權及資料集界限見 [中英文通知](NOTICES.md)。各獨立模型包的 licenses 目錄附原文。
 
 ## Model selection
@@ -56,6 +70,8 @@ Keep `vision/vision.js` and `vision/accelerator.js` together. If the client is b
 - `auto` is the default. It favors CPU for MODNet INT8 and, on browsers reporting 4 GiB of device memory or less, BiRefNet Lite 512, PP-Matting and Swin-UNet Photo. Otherwise it tries hardware WebGPU. Device performance varies.
 - `gpu` prefers WebGPU. Some operators still use the CPU. First use includes initialization and shader compilation. BiRefNet Lite 512 expands its weights in memory on hardware without shader-f16 support.
 - `cpu` skips GPU probing and accelerator loading. Reload the model to change modes.
+
+When a same-origin HTTP(S) accelerator script fails to load, the browser reports an opaque error. The SDK waits 350 ms and retries once with the identical URL and SRI, subject to the same CSP. `resourceRetried` records the second request. The SDK never retries a file:// read, rejected payload digest, timeout or cancellation. A successful load is reused in this page only.
 
 Inspect `backend` and `fallback` after loading and after each run. A GPU failure switches the session to the CPU, replaying the original pixels once if needed. Invalid model ZIPs and user cancellations never trigger a retry. A browser tab terminated by the system cannot recover automatically.
 
@@ -72,6 +88,8 @@ python -m pip install numpy==2.5.5 onnx==1.24.0
 node vision/build.mjs --download
 node vision/build.mjs --check
 node vision/test-fallback.mjs
+node vision/test-resources.mjs --app model --all
+node vision/test-resources.mjs --app image --root ../Image4Agent/dist/web --all
 node vision/test.mjs chrome
 node vision/test.mjs msedge
 ```

@@ -43,7 +43,8 @@ export async function buildGPU(check = false) {
   });
   const parts = [out.outputFiles[0].contents, wasm];
   const hashes = parts.map(p => sha(p));
-  const accelerator = 'globalThis.__m4aGPU_1='+JSON.stringify(parts.map(bytes => {
+  const header = 'document.currentScript.m4aParts=';
+  const accelerator = header+JSON.stringify(parts.map(bytes => {
     const data = gzipSync(bytes, {level:8});
     data[9] = 255; // Neutral OS field in gzip for a stable file across build platforms.
     return data.toString('base64');
@@ -54,7 +55,7 @@ export async function buildGPU(check = false) {
   if (check) {
     assert.equal(existing === script, true, 'Stale accelerator digests in vision.js');
     assert.equal(sha(read('accelerator.js')), sha(accelerator), 'Stale vision/accelerator.js');
-    const packed = JSON.parse(text('accelerator.js').trim().slice('globalThis.__m4aGPU_1='.length, -1));
+    const packed = JSON.parse(text('accelerator.js').trim().slice(header.length, -1));
     assert.deepEqual(packed.map(encoded => sha(gunzipSync(Buffer.from(encoded, 'base64')))), hashes);
   } else {
     if (!fs.existsSync(base+'accelerator.js') || sha(read('accelerator.js')) !== sha(accelerator)) {

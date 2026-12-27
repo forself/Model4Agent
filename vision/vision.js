@@ -201,14 +201,16 @@
 ]/* END PACKS */;
   const catalog = Object.freeze(pins.map(({regions, ...entry}) => Object.freeze(entry)));
   // The optional GPU worker uses the same authenticated weight regions as the CPU.
-  const gpuPin = /* BEGIN GPU */{"hashes":["60598c5fbae50cb5f2fab59d0c831692ddca9c983e6c7cbd3e7e55e08024dcd4","ca319e9539cd0f1e291cf56074760121eaf39650f5dbf84b6e52c07f4b2944ec"],"integrity":"sha256-Z5mlpb+LLkARiyj9y9FKrZpnRhnguIpxfjwr+LPc/tY="}/* END GPU */;
+  const gpuPin = /* BEGIN GPU */{"hashes":["4a0bb0061ac61d12b3ce0fa5ea7388af7fc828c12e66acc492f5fbc94a2aac64","ca319e9539cd0f1e291cf56074760121eaf39650f5dbf84b6e52c07f4b2944ec"],"integrity":"sha256-vi7lx7rbbt5+ELiIRf6UvB+TBht1LPi/zqdUJS/ToCc="}/* END GPU */;
   // Direct SDK users may load vision.js from a nested page. Image4Agent bundles
   // the client in assets/studio.js, keeping vision/ at the application root.
   const scriptURL = globalThis.document?.currentScript?.src;
-  const localSDK = scriptURL && /\/vision\/vision\.js$/.test(new URL(scriptURL).pathname)
-    && new URL(scriptURL).origin === location.origin;
+  const localSDK = scriptURL && /\/vision\/vision\.js$/.test(new URL(scriptURL).pathname);
   const cancelled = () => new DOMException('Cancelled', 'AbortError');
+  const gpuReason = Symbol('gpuReason');
+  const gpuError = reason => Object.assign(Error('WebGPU unavailable'),{[gpuReason]:reason});
   let engine, source, current, backend = null, pending, exchange, acceleration, fallback = '';
+  let resourceRetried = false;
 
   function stopWorker() {
     const idle = engine;
@@ -222,9 +224,11 @@
     const job = pending;
     pending = null;
     job?.abort();
+    job?.cancelResource?.();
     stopWorker();
     current = source = null;
     fallback = '';
+    resourceRetried = false;
   }
 
   function active(job) {
@@ -261,40 +265,67 @@
     return new Blob([bytes], {type:index ? 'application/wasm' : 'text/javascript'});
   }
 
-  function getAssets() {
-    if (acceleration) return acceleration;
-    const script = document.createElement('script');
-    const url = localSDK ? new URL('accelerator.js',scriptURL) : new URL('vision/accelerator.js',location.href);
-    script.src = url.href;
-    // Chromium treats file URLs as opaque origins. Check both decompressed
-    // payloads on all protocols and the entire script before execution on HTTP.
-    if (url.protocol !== 'file:') script.integrity = gpuPin.integrity;
-    let timer;
-    acceleration = new Promise((resolve, reject) => {
-      timer = setTimeout(() => reject(Error('WebGPU timeout')),35000);
-      script.onerror = () => reject(Error('Missing accelerator'));
+  function readAssets(job,url) {
+    return new Promise((resolve,reject) => {
+      const script = document.createElement('script');
+      let settled = false;
+      function finish(error,parts) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        delete job.cancelResource;
+        script.onload = script.onerror = null;
+        delete script.m4aParts;
+        script.remove();
+        if (error) reject(error); else resolve(parts);
+      }
+      const timer = setTimeout(() => finish(gpuError('gpu-resource-timeout')),35000);
+      job.cancelResource = () => finish(cancelled());
+      script.src = url.href;
+      // Chromium treats file URLs as opaque origins. The two payload digests
+      // remain mandatory everywhere, including for the second HTTP(S) attempt.
+      if (url.protocol !== 'file:') script.integrity = gpuPin.integrity;
+      script.onerror = () => finish(gpuError('gpu-resource'));
       script.onload = async () => {
+        if (settled) return;
         try {
-          const encoded = globalThis.__m4aGPU_1;
-          delete globalThis.__m4aGPU_1;
-          if (!Array.isArray(encoded) || encoded.length !== 2) throw Error('Bad accelerator');
-          resolve(await Promise.all(encoded.map(uncompress)));
-        } catch (error) { reject(error); }
+          const encoded = script.m4aParts;
+          delete script.m4aParts;
+          if (!Array.isArray(encoded) || encoded.length !== gpuPin.hashes.length) throw Error();
+          const parts = await Promise.all(Array.from(encoded,uncompress));
+          finish(null,parts);
+        } catch { finish(gpuError('gpu-integrity')); }
       };
-      document.head.append(script);
-    }).catch(error => { acceleration = null; throw error; }).finally(() => {
-      clearTimeout(timer);
-      script.onload = script.onerror = null;
-      script.remove();
+      try { document.head.append(script); }
+      catch { finish(gpuError('gpu-resource')); }
     });
-    return acceleration;
   }
 
-  function reason(error) {
-    const m = error?.message || '';
-    if (/device lost/i.test(m)) return 'device-lost';
-    if (/timeout/i.test(m)) return 'timeout';
-    return /adapter|not supported|unavailable/i.test(m) ? 'unsupported' : 'failed';
+  async function getAssets(job) {
+    if (acceleration) return acceleration;
+    const url = localSDK ? new URL('accelerator.js',scriptURL) : new URL('vision/accelerator.js',location.href);
+    if (!['https:','http:','file:'].includes(url.protocol) || url.protocol!==location.protocol ||
+        url.origin!==location.origin || url.host!==location.host) throw gpuError('gpu-origin');
+    // A script error is opaque (connection, HTTP, CSP or SRI). Never mutate
+    // its URL or integrity, retry a rejected payload, or retry a file:// load.
+    let parts;
+    try { parts = await readAssets(job,url); }
+    catch (error) {
+      active(job);
+      if (error?.[gpuReason]!=='gpu-resource'||url.protocol==='file:') throw error;
+      job.progress(45,'resource-retry');
+      await new Promise((resolve,reject) => {
+        const timer = setTimeout(resolve,350);
+        job.cancelResource = () => { clearTimeout(timer); reject(cancelled()); };
+      });
+      delete job.cancelResource;
+      active(job);
+      resourceRetried = true;
+      parts = await readAssets(job,url);
+    }
+    active(job);
+    acceleration = parts;
+    return parts;
   }
 
   function attach(worker) {
@@ -303,15 +334,20 @@
       if (exchange) return exchange.reject(error);
       // An idle GPU may disappear between operations. Rebuild from the same
       // immutable CPU blobs on the next request without asking for the ZIP.
-      if (backend === 'webgpu') fallback = reason(error);
+      if (backend === 'webgpu') fallback = error?.[gpuReason] || 'gpu-worker';
       else current = source = null;
       stopWorker();
     }
-    worker.onerror = () => fail(Error('Vision worker failed'));
-    worker.onmessageerror = () => fail(Error('Worker transfer failed'));
+    worker.onerror = () => fail(backend==='webgpu'?gpuError('gpu-worker'):Error('Vision worker failed'));
+    worker.onmessageerror = () => fail(backend==='webgpu'?gpuError('gpu-worker'):Error('Worker transfer failed'));
     worker.onmessage = ({data}) => {
       if (engine !== worker) return;
-      if (data?.error) return fail(Error(data.error));
+      if (data?.error) {
+        if (backend!=='webgpu') return fail(Error(data.error));
+        const code = ['gpu-adapter','gpu-device','gpu-lost','gpu-validation','gpu-session','gpu-run','gpu-init'].includes(data.reason)
+          ? data.reason : current?'gpu-run':'gpu-init';
+        return fail(gpuError(code));
+      }
       if (!exchange) return;
       if (data?.percent !== undefined) exchange.progress(data.percent,data.stage);
       else exchange.resolve(data);
@@ -330,7 +366,7 @@
       }
       function arm() {
         clearTimeout(timer);
-        if (backend === 'webgpu') timer = setTimeout(() => call.reject(Error('WebGPU timeout')), message.parts ? 45000 : 90000);
+        if (backend === 'webgpu') timer = setTimeout(() => call.reject(gpuError(message.parts?'gpu-init-timeout':'gpu-timeout')), message.parts ? 45000 : 90000);
       }
       const call = exchange = {
         reject:error => finish(reject,error), resolve:data => finish(resolve,data),
@@ -343,7 +379,7 @@
       };
       arm();
       try { engine.postMessage(message, message.pixels ? [message.pixels.buffer] : []); }
-      catch (error) { call.reject(error); }
+      catch (error) { call.reject(backend==='webgpu'?gpuError('gpu-worker'):error); }
     });
   }
 
@@ -357,17 +393,21 @@
       job.progress(45,'webgpu');
       let timer;
       try {
-        const deadline = new Promise((_,reject) => { timer = setTimeout(() => reject(Error('WebGPU timeout')),10000); });
-        const adapter = await Promise.race([navigator.gpu.requestAdapter({powerPreference:'high-performance'}),deadline]);
-        if (!adapter || adapter.info?.isFallbackAdapter || adapter.isFallbackAdapter) throw Error('Missing hardware adapter');
+        const deadline = new Promise((_,reject) => { timer = setTimeout(() => reject(gpuError('gpu-adapter-timeout')),10000); });
+        const probe = Promise.resolve().then(() => navigator.gpu.requestAdapter({powerPreference:'high-performance'}))
+          .catch(() => { throw gpuError('gpu-adapter'); });
+        const adapter = await Promise.race([probe,deadline]);
+        if (!adapter || adapter.info?.isFallbackAdapter || adapter.isFallbackAdapter) throw gpuError('unsupported');
       } finally { clearTimeout(timer); }
       active(job);
-      const assets = await getAssets();
+      const assets = await getAssets(job);
       active(job);
       [code,parts['runtime.wasm']] = assets;
     }
     const url = URL.createObjectURL(code);
-    try { engine = new Worker(url); } finally { URL.revokeObjectURL(url); }
+    try { engine = new Worker(url); }
+    catch (error) { throw useGPU?gpuError('gpu-worker'):error; }
+    finally { URL.revokeObjectURL(url); }
     backend = useGPU ? 'webgpu' : 'cpu';
     attach(engine);
     const reply = await send(job,{kind:source.entry.kind,parts},quiet);
@@ -377,8 +417,8 @@
 
   async function retry(job, error, inference) {
     active(job);
-    if (job.callbackFailed || error.name === 'AbortError') throw error;
-    fallback = reason(error);
+    if (job.callbackFailed || error?.name === 'AbortError') throw error;
+    fallback = error?.[gpuReason] || (inference?'gpu-run':'gpu-init');
     stopWorker();
     job.progress(inference ? 0 : 45,'fallback');
     await launch(job,false,inference);
@@ -412,6 +452,7 @@
       }
       stopWorker();
       current = null;
+      resourceRetried = false;
       source = {entry,parts};
       // MODNet INT8 was slower under WebGPU. Memory-heavy graphs also stay on
       // the CPU by default if the browser reports 4 GiB or less.
@@ -483,6 +524,7 @@
   globalThis.Model4AgentVision = Object.freeze({catalog, load, unload, run,
     get current() { return current; },
     get backend() { return backend; },
+    get resourceRetried() { return resourceRetried; },
     get fallback() { return fallback; }
   });
 })();

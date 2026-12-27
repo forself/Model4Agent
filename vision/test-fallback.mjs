@@ -34,23 +34,24 @@ try {
     const digest = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
       v => v.toString(16).padStart(2,'0')).join('');
     const send = Worker.prototype.postMessage, delay = window.setTimeout.bind(window);
-    let mode, trials, worker, control, loadScripts, adapterCalls, encoded;
+    let mode, trials, worker, control, loadScripts, adapterCalls;
     const reply = (w, data) => w.dispatchEvent(new MessageEvent('message',{data}));
-    const fault = (w, error) => reply(w,{error});
+    const fault = (w, error, reason) => reply(w,{error,reason});
     const append = document.head.append.bind(document.head);
     document.head.append = element => {
       ++loadScripts;
-      if (mode === 'missing') queueMicrotask(() => element.onerror());
-      else append(element);
-    };
-    // Corrupt one decompressed payload while preserving the loader syntax.
-    Object.defineProperty(globalThis, '__m4aGPU_1', {configurable:true,
-      get:() => encoded, set:value => {
-        if (mode === 'digest') value[0] = value[1];
-        encoded = value;
+      if (mode === 'missing') return queueMicrotask(() => element.onerror());
+      if (mode === 'assetTimeout') return;
+      if (mode === 'digest') {
+        let encoded;
+        Object.defineProperty(element,'m4aParts',{configurable:true,get:()=>encoded,set:value=>{
+          value[0]=value[1];encoded=value;
+        }});
       }
-    });
-    window.setTimeout = (fn,ms,...args) => delay(fn,mode === 'timeout' && ms === 90000 ? 30 : ms,...args);
+      append(element);
+    };
+    const deadlines={timeout:90000,assetTimeout:35000,adapterTimeout:10000,initTimeout:45000};
+    window.setTimeout = (fn,ms,...args) => delay(fn,deadlines[mode]===ms?30:ms,...args);
     Worker.prototype.postMessage = function(data, transfers) {
       if (data.parts) {
         if (data.parts['runtime.wasm'].size === cpuWasmSize) {
@@ -62,7 +63,9 @@ try {
         worker = this;
         return queueMicrotask(() => {
           reply(this,{percent:70,stage:'init'});
-          if (mode === 'init') fault(this,'Unable to initialize');
+          if (mode === 'initTimeout') return;
+          if (mode === 'init') fault(this,'Unable to initialize','unrecognized-private-error');
+          else if (['gpu-device','gpu-validation','gpu-session'].includes(mode)) fault(this,'ignored text',mode);
           else reply(this,{ready:true,gpu:{}});
         });
       }
@@ -74,7 +77,7 @@ try {
         if (mode === 'cancel') return control.abort();
         if (mode === 'timeout') return;
         if (mode === 'shape') return reply(this,{pixels:new Uint8ClampedArray(4),width:1,height:1});
-        fault(this,mode === 'lost' ? 'WebGPU device lost' : 'Inference failed');
+        fault(this,'ignored text',mode==='lost'?'gpu-lost':undefined);
       });
     };
     globalThis.scenario = async name => {
@@ -85,6 +88,8 @@ try {
       const before = await digest(input.data);
       const adapter = async () => {
         ++adapterCalls;
+        if(name==='adapterTimeout')return new Promise(()=>{});
+        if(name==='adapterFail')throw Error('Adapter failure');
         if (name === 'none') return null;
         return {info:{isFallbackAdapter:name === 'software'}};
       };
@@ -102,27 +107,30 @@ try {
         if (name === 'software') options.backend = 'gpu';
         await api.load(zip,options);
         if (last !== 100) throw Error('Missing load progress');
-        if (name === 'idle') fault(worker,'WebGPU device lost');
+        if (name === 'idle') fault(worker,'ignored text','gpu-lost');
         last = 0;
         const result = await api.run(input,{task:'remove',onProgress,signal:control.signal});
         if (last !== 100) throw Error('Missing inference progress');
         output = await digest(result.data);
       } catch (e) { error = e.name+': '+e.message; }
       if (await digest(input.data) !== before) throw Error('Modified input pixels');
-      return {name,trials,loadScripts,adapterCalls,output,error,backend:api.backend,fallback:api.fallback};
+      return {name,trials,loadScripts,adapterCalls,output,error,backend:api.backend,fallback:api.fallback,retried:api.resourceRetried};
     };
   }, end-start);
   let expected;
   const cases = {cpu:'',badZip:null,unsupported:'unsupported',none:'unsupported',software:'unsupported',
-    missing:'failed',digest:'failed',init:'failed',error:'failed',lost:'device-lost',idle:'device-lost',
-    shape:'failed',timeout:'timeout',cancel:null,both:null};
+    adapterTimeout:'gpu-adapter-timeout',adapterFail:'gpu-adapter',assetTimeout:'gpu-resource-timeout',
+    missing:'gpu-resource',digest:'gpu-integrity',init:'gpu-init',initTimeout:'gpu-init-timeout',
+    'gpu-device':'gpu-device','gpu-validation':'gpu-validation','gpu-session':'gpu-session',
+    error:'gpu-run',lost:'gpu-lost',idle:'gpu-lost',shape:'gpu-run',timeout:'gpu-timeout',cancel:null,both:null};
   for (const [name, reason] of Object.entries(cases)) {
     const row = await page.evaluate(name => scenario(name),name);
     report.cases.push(row);
     console.log(name,row.trials.join(' -> '),row.fallback,row.error || '');
-    if (['cpu','badZip','unsupported','none','software'].includes(name)) assert.equal(row.loadScripts,0);
+    assert.equal(row.retried,false,'file:// must never retry a resource');
+    if (['cpu','badZip','unsupported','none','software','adapterTimeout','adapterFail'].includes(name)) assert.equal(row.loadScripts,0);
     if (['cpu','badZip','unsupported'].includes(name)) assert.equal(row.adapterCalls,0);
-    if (['missing','digest','init'].includes(name)) assert.equal(row.loadScripts,1);
+    if (['missing','digest','init','assetTimeout'].includes(name)) assert.equal(row.loadScripts,1);
     if (name === 'badZip') {
       assert.match(row.error,/SHA-256/);
       assert.deepEqual(row.trials,[]);
@@ -137,7 +145,7 @@ try {
       assert.match(row.output,/^[a-f0-9]{64}$/);
       if (!expected) expected = row.output;
       assert.equal(row.output,expected);
-      const cpuOnly = ['cpu','unsupported','none','software','missing','digest'].includes(name);
+      const cpuOnly = ['cpu','unsupported','none','software','missing','digest','adapterTimeout','adapterFail','assetTimeout'].includes(name);
       assert.deepEqual(row.trials,cpuOnly ? ['cpu'] : ['gpu','cpu']);
     }
   }
